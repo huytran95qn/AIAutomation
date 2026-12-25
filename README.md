@@ -1,31 +1,43 @@
-# Orbit Sync Lab
+# Orbit Android Testing
 
-Demo đồng bộ lựa chọn giữa hai giao diện điện thoại mô phỏng. Đây là hai ứng dụng web độc lập về trạng thái và kết nối, **không phải Android emulator**, không chạy ADB hay Claude.
+Ứng dụng desktop theo dõi các thiết bị Android được kết nối qua ADB.
 
 ## Kiến trúc
 
-- `apps/desktop`: React + TypeScript + Vite + Tailwind CSS, có Sync Lab và Android monitor. `src-tauri` là cầu nối desktop với hai lệnh ADB được giới hạn quyền.
-- `apps/demo-server`: Node.js, HTTP và WebSocket; giữ trạng thái trong bộ nhớ và phát thông báo đến các client.
+- `apps/desktop`: giao diện React + TypeScript + Vite + Tailwind CSS và phần client gọi Tauri IPC; có thể chạy Vite độc lập để phát triển giao diện.
+- `apps/webview`: ứng dụng Tauri/WebView độc lập, cung cấp cửa sổ desktop và cầu nối IPC với hai lệnh ADB được giới hạn quyền. Shell tải giao diện từ `apps/desktop`.
 - `crates/android-tools`: thư viện Rust liệt kê thiết bị và chụp màn hình qua ADB; các thao tác được desktop gọi trên worker thread.
 
-Mỗi client gửi `POST /api/selection` với `selection` (`sun`, `moon`, `star`) và `source` (`device-a`, `device-b`). Server tăng `revision`, phản hồi kết quả và phát trạng thái cho tất cả client qua `/ws`. Client mới kết nối nhận snapshot hiện tại. Trạng thái sẽ đặt lại khi server khởi động lại.
+### Cấu trúc React
 
-## Chạy demo
+Frontend được tổ chức theo trách nhiệm, dựa trên bài viết [React Project Structure 2024](https://www.tiepphan.com/practical-react-project-structure-2024/):
 
-Yêu cầu Node.js 18+ và pnpm. Tại thư mục gốc, chạy `pnpm install`, sau đó `pnpm dev` và mở http://localhost:1420. Chọn giá trị trong một thiết bị và nhấn **Share selection**; cả hai sẽ cập nhật qua WebSocket.
+- `src/pages`: giao diện trợ lý và thiết bị.
+- `src/layouts`: bố cục và điều hướng chung.
+- `src/components`: các thành phần dùng chung.
+- `src/hooks`: trạng thái và điều phối thao tác React.
+- `src/services`: giao tiếp Tauri IPC; không chứa giao diện.
+- `src/application`: các class use case xử lý nghiệp vụ.
+- `src/infrastructure`: repository hiện thực, kết nối use case với Tauri.
+- `src/shared`: DI container và decorator dùng chung.
+- `src/types`: kiểu dữ liệu dùng chung.
+- `src/configs`: cấu hình và bản dịch i18n.
+- `src/styles`: chỉ thị Tailwind và style toàn cục.
 
-Server chỉ lắng nghe `127.0.0.1:4174`; đây là demo cục bộ, không có xác thực và không dành cho triển khai công khai. Để build giao diện dùng `pnpm build`, để chạy kiểm thử dùng `pnpm test`. Dừng các tiến trình phát triển bằng Ctrl+C.
+Chỉ tạo thêm các thư mục như `assets`, `contexts` hoặc `states` khi thực sự cần. `App` điều phối view; monitor tiếp tục được giữ mounted khi chuyển view để không mất lựa chọn thiết bị.
+
+DI sử dụng TSyringe: use case được đánh dấu `@Injectable()` và khai báo dependency bằng `@Inject(RepositoryClass)`. Trong hook React, `useRefInstance(UseCaseClass)` tạo instance theo vòng đời component; các use case mặc định là transient, không chia sẻ trạng thái toàn cục. React vẫn quản lý trạng thái hiển thị và lifecycle; use case xử lý nghiệp vụ, repository xử lý truy cập dữ liệu. Trong React Strict Mode ở môi trường phát triển, việc render thử có thể tạo thêm instance bị loại bỏ, vì vậy constructor không nên thực hiện side effect.
 
 ## Desktop Tauri và Android monitor
 
-Windows cần Rust/Cargo, công cụ build C++ MSVC, WebView2 và Android SDK Platform Tools (`adb` trong PATH). Bật USB debugging và chấp nhận cấp quyền trên thiết bị, hoặc chạy Android emulator.
+Windows cần Node.js, pnpm, Rust/Cargo, công cụ build C++ MSVC, WebView2 và Android SDK Platform Tools (`adb` trong PATH). Chạy `pnpm install` tại thư mục gốc, bật USB debugging và chấp nhận cấp quyền trên thiết bị, hoặc chạy Android emulator.
 
-1. Chạy `pnpm dev` tại thư mục gốc để bật frontend và demo server.
-2. Ở terminal khác, chạy `pnpm --filter @orbit/desktop tauri dev`.
-3. Mở tab **Android monitor**, làm mới danh sách, chọn thiết bị sẵn sàng và bấm **Capture selected**. Các ảnh được chụp đồng thời theo yêu cầu, không phải video trực tiếp.
+1. Tại thư mục gốc, chạy `pnpm dev:desktop`. Lệnh này tự khởi động Vite và cửa sổ Tauri; không cần chạy `pnpm dev` ở terminal khác. Nếu cổng 1420 đang được dùng, hãy dừng Vite cũ trước.
+2. Sửa mã React/Tailwind: giao diện cập nhật tự động qua Vite. Thay đổi Rust sẽ kích hoạt build lại và khởi động lại ứng dụng; trạng thái trong bộ nhớ có thể bị mất.
+3. Mở mục **Thiết bị**, làm mới danh sách, chọn thiết bị sẵn sàng và chụp màn hình. Các ảnh được chụp đồng thời theo yêu cầu, không phải video trực tiếp.
 
-Để thử build desktop chạy `pnpm --filter @orbit/desktop tauri build`; cấu hình hiện chưa đóng gói installer. Kiểm thử Rust với `cargo test --workspace`.
+Để tạo bản release chạy `pnpm build:desktop`; shell sẽ tự build frontend trước. Bản release không tự cập nhật và trên Windows cần đóng ứng dụng trước khi ghi đè tệp đang chạy. Cấu hình hiện chưa đóng gói installer. Kiểm thử Rust với `cargo test --workspace`.
 
 ## Giới hạn
 
-Sync Lab là mô phỏng web, không chạy trong Android emulator. Android monitor chỉ hỗ trợ liệt kê và chụp ảnh; chưa tích hợp Claude, điều khiển thiết bị hoặc chạy test tự động. Phiên bản desktop và kết nối ADB chưa được kiểm chứng trên máy hiện tại vì thiếu Rust/Cargo và thiết bị Android. Demo server chạy riêng, lưu dữ liệu tạm trong bộ nhớ và không dành cho môi trường production.
+Android monitor chỉ hỗ trợ liệt kê và chụp ảnh qua ADB; chưa tích hợp Claude, điều khiển thiết bị, xem realtime hoặc chạy test tự động. Nội dung trò chuyện hiện chỉ là minh họa.
