@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Allow the main window to list devices and capture screenshots.",
+  "windows": ["main"],
+  "permissions": ["allow-list-devices", "allow-capture-screen"]
+}

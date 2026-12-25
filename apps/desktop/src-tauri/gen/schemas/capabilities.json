@@ -1,0 +1,1 @@
+{"main":{"identifier":"main","description":"Allow the main window to list devices and capture screenshots.","local":true,"windows":["main"],"permissions":["allow-list-devices","allow-capture-screen"]}}

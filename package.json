@@ -1,0 +1,13 @@
+{
+  "name": "orbit-workspace",
+  "private": true,
+  "packageManager": "pnpm@10.22.0",
+  "scripts": {
+    "dev": "concurrently -k -n server,desktop -c cyan,magenta \"pnpm --filter @orbit/demo-server dev\" \"pnpm --filter @orbit/desktop dev\"",
+    "build": "pnpm --filter @orbit/desktop build",
+    "test": "pnpm --filter @orbit/demo-server test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
