@@ -8,6 +8,8 @@ function mockRepository(): AndroidDeviceRepository {
     isAvailable: vi.fn(() => true),
     listDevices: vi.fn(async () => [{ serial: 'emulator-5554', state: 'device', model: null }]),
     captureScreen: vi.fn(async () => 'data:image/png;base64,abcd'),
+    analyzeScreen: vi.fn(async () => ({ completed: true, reason: 'Ready', action: null })),
+    performAction: vi.fn(async () => {}),
   };
 }
 
@@ -23,6 +25,22 @@ describe('AndroidDevicesUseCase', () => {
     expect(repo.captureScreen).toHaveBeenCalledWith('emulator-5554');
     expect(child.resolve(AndroidDevicesUseCase)).not.toBe(useCase);
     child.clearInstances();
+  });
+
+  it('delegates AI analysis and Android actions', async () => {
+    const repo = mockRepository();
+    const useCase = new AndroidDevicesUseCase(repo);
+    const input = {
+      model: 'sonnet',
+      goal: 'Open SmartThings',
+      screenshot: 'data:image/png;base64,abcd',
+      step: 1,
+      history: [],
+    };
+    await useCase.analyzeScreen(input);
+    await useCase.performAction('serial', { type: 'tap', x: 10, y: 20 });
+    expect(repo.analyzeScreen).toHaveBeenCalledWith(input);
+    expect(repo.performAction).toHaveBeenCalledWith('serial', { type: 'tap', x: 10, y: 20 });
   });
 
   it('rejects invalid screenshot results and propagates repository errors', async () => {

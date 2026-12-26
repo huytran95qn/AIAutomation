@@ -123,10 +123,22 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the analyze_screen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-analyze-screen",
+          "markdownDescription": "Enables the analyze_screen command without any pre-configured scope."
+        },
+        {
           "description": "Enables the capture_screen command without any pre-configured scope.",
           "type": "string",
           "const": "allow-capture-screen",
           "markdownDescription": "Enables the capture_screen command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the input_device_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-input-device-text",
+          "markdownDescription": "Enables the input_device_text command without any pre-configured scope."
         },
         {
           "description": "Enables the list_devices command without any pre-configured scope.",
@@ -135,16 +147,64 @@
           "markdownDescription": "Enables the list_devices command without any pre-configured scope."
         },
         {
+          "description": "Enables the send_device_key command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-send-device-key",
+          "markdownDescription": "Enables the send_device_key command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the swipe_device command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-swipe-device",
+          "markdownDescription": "Enables the swipe_device command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the tap_device command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-tap-device",
+          "markdownDescription": "Enables the tap_device command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the analyze_screen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-analyze-screen",
+          "markdownDescription": "Denies the analyze_screen command without any pre-configured scope."
+        },
+        {
           "description": "Denies the capture_screen command without any pre-configured scope.",
           "type": "string",
           "const": "deny-capture-screen",
           "markdownDescription": "Denies the capture_screen command without any pre-configured scope."
         },
         {
+          "description": "Denies the input_device_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-input-device-text",
+          "markdownDescription": "Denies the input_device_text command without any pre-configured scope."
+        },
+        {
           "description": "Denies the list_devices command without any pre-configured scope.",
           "type": "string",
           "const": "deny-list-devices",
           "markdownDescription": "Denies the list_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the send_device_key command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-send-device-key",
+          "markdownDescription": "Denies the send_device_key command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the swipe_device command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-swipe-device",
+          "markdownDescription": "Denies the swipe_device command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the tap_device command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-tap-device",
+          "markdownDescription": "Denies the tap_device command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

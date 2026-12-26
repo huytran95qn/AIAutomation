@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-input-device-text"
+description = "Enables the input_device_text command without any pre-configured scope."
+commands.allow = ["input_device_text"]
+
+[[permission]]
+identifier = "deny-input-device-text"
+description = "Denies the input_device_text command without any pre-configured scope."
+commands.deny = ["input_device_text"]

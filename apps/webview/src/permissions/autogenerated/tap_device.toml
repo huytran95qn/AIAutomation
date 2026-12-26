@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tap-device"
+description = "Enables the tap_device command without any pre-configured scope."
+commands.allow = ["tap_device"]
+
+[[permission]]
+identifier = "deny-tap-device"
+description = "Denies the tap_device command without any pre-configured scope."
+commands.deny = ["tap_device"]

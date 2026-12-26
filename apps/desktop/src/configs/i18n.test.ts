@@ -10,6 +10,8 @@ if (false) {
   const t = null as unknown as ReturnType<typeof useAppTranslation>['t'];
   t(TranslationKey.MonitorDeviceCount, { count: 2, selected: 1 });
   t(TranslationKey.MonitorCapturedAt, { date: new Date(), error: 'error' });
+  t(TranslationKey.AssistantStep, { step: 1 });
+  t(TranslationKey.AssistantLoopHint, { steps: 15 });
   // @ts-expect-error The typed hook rejects raw keys, even valid ones.
   t('nav.devices');
   // @ts-expect-error Misspelled keys are rejected too.
@@ -52,6 +54,8 @@ describe('translation resources', () => {
           selected: 1,
           device: 'Pixel',
           error: 'offline',
+          step: 1,
+          steps: 15,
           date: new Date('2024-01-02T03:04:05Z'),
         };
         expect(i18n.exists(key, options), `${language}: ${key}`).toBe(true);

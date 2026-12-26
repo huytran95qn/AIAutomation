@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AndroidDevicesUseCase } from '../application/useCases/AndroidDevicesUseCase';
 import type { Capture, Device } from '../types/android';
+import { publishDevices } from '../services/deviceUpdates';
 import { useRefInstance } from './useRefInstance';
 
 function errorMessage(error: unknown): string {
@@ -40,6 +41,7 @@ export function useAndroidMonitor() {
       const result = await useCase.listDevices();
       if (!mounted.current || generation.current !== request) return;
       setDevices(result);
+      publishDevices(result);
       setSelected(previous => {
         const ready = new Set(result.filter(device => device.state === 'device').map(device => device.serial));
         return new Set([...previous].filter(serial => ready.has(serial)));
@@ -48,6 +50,7 @@ export function useAndroidMonitor() {
     } catch (error) {
       if (mounted.current && generation.current === request) {
         setDevices([]);
+        publishDevices([]);
         setSelected(new Set());
         setLoaded(true);
         setListError(errorMessage(error));

@@ -13,17 +13,23 @@ fn main() {
                 0, 0, 1, 0, 1, 0, // ICO header
                 1, 1, 0, 0, 1, 0, 32, 0, 48, 0, 0, 0, 22, 0, 0, 0, // entry
                 40, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, // bitmap header
-                1, 0, 32, 0, 0, 0, 0, 0, 4, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                90, 60, 120, 255, // pixel
+                1, 0, 32, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 90, 60, 120, 255, // pixel
                 0, 0, 0, 0, // AND mask, padded to four bytes
             ];
             fs::write(icon, bytes).expect("write placeholder Windows icon");
         }
     }
 
-    let app_manifest = tauri_build::AppManifest::new()
-        .commands(&["list_devices", "capture_screen"]);
+    let app_manifest = tauri_build::AppManifest::new().commands(&[
+        "list_devices",
+        "capture_screen",
+        "tap_device",
+        "swipe_device",
+        "input_device_text",
+        "send_device_key",
+        "analyze_screen",
+    ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(app_manifest))
         .expect("failed to build Tauri application");
 }

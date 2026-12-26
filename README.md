@@ -5,8 +5,8 @@
 ## Kiến trúc
 
 - `apps/desktop`: giao diện React + TypeScript + Vite + Tailwind CSS và phần client gọi Tauri IPC; có thể chạy Vite độc lập để phát triển giao diện.
-- `apps/webview`: ứng dụng Tauri/WebView độc lập, cung cấp cửa sổ desktop và cầu nối IPC với hai lệnh ADB được giới hạn quyền. Shell tải giao diện từ `apps/desktop`.
-- `crates/android-tools`: thư viện Rust liệt kê thiết bị và chụp màn hình qua ADB; các thao tác được desktop gọi trên worker thread.
+- `apps/webview`: ứng dụng Tauri/WebView độc lập, cung cấp cửa sổ desktop, AI vision và cầu nối IPC với các lệnh ADB được giới hạn quyền. Shell tải giao diện từ `apps/desktop`.
+- `crates/android-tools`: thư viện Rust liệt kê thiết bị, chụp màn hình và gửi thao tác tap/swipe/text/key qua ADB; các thao tác được desktop gọi trên worker thread.
 
 ### Cấu trúc React
 
@@ -35,9 +35,13 @@ Windows cần Node.js, pnpm, Rust/Cargo, công cụ build C++ MSVC, WebView2 và
 1. Tại thư mục gốc, chạy `pnpm dev:desktop`. Lệnh này tự khởi động Vite và cửa sổ Tauri; không cần chạy `pnpm dev` ở terminal khác. Nếu cổng 1420 đang được dùng, hãy dừng Vite cũ trước.
 2. Sửa mã React/Tailwind: giao diện cập nhật tự động qua Vite. Thay đổi Rust sẽ kích hoạt build lại và khởi động lại ứng dụng; trạng thái trong bộ nhớ có thể bị mất.
 3. Mở mục **Thiết bị**, làm mới danh sách, chọn thiết bị sẵn sàng và chụp màn hình. Các ảnh được chụp đồng thời theo yêu cầu, không phải video trực tiếp.
+4. Đăng nhập `claude` CLI trên máy, mở **Trợ lý kiểm thử**, nhập alias model (ví dụ `sonnet`) và chọn thiết bị.
+5. Nhập mục tiêu, ví dụ `Mở ứng dụng SmartThings`, rồi gửi. Conversation lặp tối đa 15 bước: chụp màn hình, gửi ảnh và lịch sử hành động cho AI, thực hiện một action, đợi màn hình ổn định, rồi lặp lại. Khi AI nhận thấy màn hình đang chuyển trạng thái, nó có thể không hành động và yêu cầu chụp khung hình tiếp theo. Conversation chỉ hoàn thành khi AI xác nhận mục tiêu từ ảnh.
+
+Mỗi lượt phân tích ghi ảnh PNG vào thư mục tạm `orbit-conversation`, gọi `claude -p` với chỉ tool `Read`, rồi xóa file. Conversation không lưu session CLI và không lưu API key. Có thể dừng vòng lặp bất kỳ lúc nào; action đang chạy sẽ hoàn tất nhưng không bắt đầu action mới sau đó.
 
 Để tạo bản release chạy `pnpm build:desktop`; shell sẽ tự build frontend trước. Bản release không tự cập nhật và trên Windows cần đóng ứng dụng trước khi ghi đè tệp đang chạy. Cấu hình hiện chưa đóng gói installer. Kiểm thử Rust với `cargo test --workspace`.
 
 ## Giới hạn
 
-Android monitor chỉ hỗ trợ liệt kê và chụp ảnh qua ADB; chưa tích hợp Claude, điều khiển thiết bị, xem realtime hoặc chạy test tự động. Nội dung trò chuyện hiện chỉ là minh họa.
+Conversation dùng tài khoản đăng nhập của Claude CLI và chỉ nhận JSON action có cấu trúc hợp lệ. AI không được cấp action khác ngoài tap, swipe, nhập văn bản ASCII an toàn hoặc phím Android được allowlist. Ảnh được cung cấp cho Claude qua CLI và cần tuân theo chính sách dữ liệu của tài khoản/provider.

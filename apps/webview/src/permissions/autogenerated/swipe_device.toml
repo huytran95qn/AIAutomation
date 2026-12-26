@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-swipe-device"
+description = "Enables the swipe_device command without any pre-configured scope."
+commands.allow = ["swipe_device"]
+
+[[permission]]
+identifier = "deny-swipe-device"
+description = "Denies the swipe_device command without any pre-configured scope."
+commands.deny = ["swipe_device"]

@@ -1,6 +1,14 @@
 {
   "identifier": "main",
-  "description": "Allow the main window to list devices and capture screenshots.",
+  "description": "Allow the main window to inspect and control Android devices with AI analysis.",
   "windows": ["main"],
-  "permissions": ["allow-list-devices", "allow-capture-screen"]
+  "permissions": [
+    "allow-list-devices",
+    "allow-capture-screen",
+    "allow-tap-device",
+    "allow-swipe-device",
+    "allow-input-device-text",
+    "allow-send-device-key",
+    "allow-analyze-screen"
+  ]
 }
