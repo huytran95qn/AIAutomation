@@ -207,7 +207,7 @@ export function useConversation() {
 
             const decision = await useCase.analyzeScreen({
               model: model.trim(),
-              goal: `${resolveTaskPlaceholders(task.title, sharedFacts)}: ${resolvedInstruction}. Complete only this task.\nShared test facts:\n${taskFactsToPrompt(taskPlanRef.current)}\nExpected result: ${resolvedExpectedResult ?? 'Visually confirm the stated task goal'}\n${reportingRules}\n${ruleGuidance(rule, task)}`,
+              goal: `${resolveTaskPlaceholders(task.title, sharedFacts)}: ${resolvedInstruction}. Complete only this task.\nYou control only device ${serial}. Other devices are handled by separate agents: never wait for them or ask for their screens. If this device's part of the task is already visibly done, mark it completed.\nShared test facts:\n${taskFactsToPrompt(taskPlanRef.current)}\nExpected result: ${resolvedExpectedResult ?? 'Visually confirm the stated task goal'}\n${reportingRules}\n${ruleGuidance(rule, task)}`,
               screenshot,
               step,
               history,

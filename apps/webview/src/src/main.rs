@@ -112,6 +112,7 @@ pub enum DeviceAction {
     },
 }
 
+#[cfg(test)]
 #[derive(Deserialize)]
 struct ClaudeResult {
     #[serde(default)]
@@ -627,6 +628,7 @@ fn decision_schema() -> &'static str {
     r#"{"type":"object","additionalProperties":false,"required":["completed","failed","reason","observedFacts","action"],"properties":{"completed":{"type":"boolean"},"failed":{"type":"boolean"},"reason":{"type":"string","minLength":1},"observedFacts":{"type":"object","additionalProperties":{"type":"string"},"maxProperties":12},"action":{"anyOf":[{"type":"null"},{"type":"object","additionalProperties":false,"required":["type","x","y"],"properties":{"type":{"const":"tap"},"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0}}},{"type":"object","additionalProperties":false,"required":["type","x1","y1","x2","y2","durationMs"],"properties":{"type":{"const":"swipe"},"x1":{"type":"integer","minimum":0},"y1":{"type":"integer","minimum":0},"x2":{"type":"integer","minimum":0},"y2":{"type":"integer","minimum":0},"durationMs":{"type":"integer","minimum":1,"maximum":60000}}},{"type":"object","additionalProperties":false,"required":["type","text"],"properties":{"type":{"const":"input_text"},"text":{"type":"string","minLength":1}}},{"type":"object","additionalProperties":false,"required":["type","key"],"properties":{"type":{"const":"key_event"},"key":{"enum":["HOME","BACK","ENTER","TAB","ESCAPE","DEL","FORWARD_DEL","APP_SWITCH"]}}}]}}}"#
 }
 
+#[cfg(test)]
 fn parse_claude_output(output: &[u8]) -> Result<ScreenDecision, String> {
     let result: ClaudeResult = serde_json::from_slice(output)
         .map_err(|_| "Claude CLI returned invalid JSON".to_owned())?;

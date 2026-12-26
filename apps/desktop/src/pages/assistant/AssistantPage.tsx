@@ -134,7 +134,7 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1800px] px-4 py-6 sm:px-8 sm:py-[27px] lg:flex lg:h-full lg:min-h-[720px] lg:flex-col">
+    <div className="mx-auto w-full px-4 py-6 sm:px-8 sm:py-[27px]">
       <div>
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -163,12 +163,12 @@ export default function AssistantPage() {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:items-stretchlg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
         <section
           aria-label={t(TranslationKey.AssistantConversation)}
-          className="overflow-hidden lg:flex lg:min-h-0 lg:flex-col rounded-[13px] border border-[#e7eaf1] bg-white shadow-[0_4px_20px_#1a2c4c08]"
+          className="w-full overflow-hidden lg:flex lg:h-[calc(100vh-220px)] lg:min-h-[560px] lg:flex-col rounded-[13px] border border-[#e7eaf1] bg-white shadow-[0_4px_20px_#1a2c4c08]"
         >
-          <div className="flex min-h-[66px] items-center justify-between gap-2 border-b border-[#edf0f5] px-5 py-3">
+          <div className="flex min-h-[66px] items-center justify-between gap-2 border-b border-[#edf0f5] px-5 py-3 lg:shrink-0">
             <div className="flex items-center gap-[11px]">
               <div className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[#f0edff] text-[#7969ed]">
                 <Icon name="spark" className="h-[17px] w-[17px]" />
@@ -191,7 +191,7 @@ export default function AssistantPage() {
             </span>
           </div>
 
-          <div className="border-b border-[#edf0f5] bg-[#fcfcff] p-4">
+          <div className="border-b border-[#edf0f5] bg-[#fcfcff] p-4 lg:shrink-0">
             <div className="grid gap-3 sm:grid-cols-1">
               <label className="text-[10px] font-semibold text-slate-500">
                 {t(TranslationKey.AssistantModel)}
@@ -215,7 +215,7 @@ export default function AssistantPage() {
             </div>
           </div>
 
-          <div className="min-h-[380px] max-h-[620px] transform-gpu overflow-y-auto overscroll-contain p-5 lg:max-h-none lg:min-h-[160px] lg:flex-1">
+          <div className="min-h-[380px] max-h-[620px] transform-gpu overflow-y-auto overscroll-contain p-5 lg:max-h-none lg:min-h-0 lg:flex-1">
             {!conversation.available && (
               <p role="alert" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
                 {t(TranslationKey.AssistantDesktopRequired)}
@@ -417,7 +417,7 @@ export default function AssistantPage() {
 
           </div>
 
-          <form onSubmit={submit} className="relative mx-5 mb-5 rounded-xl border border-[#dedfea] bg-white p-4 shadow-[0_6px_22px_#25365a0c] focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-100">
+          <form onSubmit={submit} className="relative mx-5 mb-5 rounded-xl lg:shrink-0 border border-[#dedfea] bg-white p-4 shadow-[0_6px_22px_#25365a0c] focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-100">
             {mentionOpen && (
               <div className="absolute bottom-full left-0 z-20 mb-2 w-full overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                 <p className="px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">
@@ -479,7 +479,7 @@ export default function AssistantPage() {
             </div>
           </form>
         </section>
-        <aside className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+        <aside className="space-y-4">
           <AndroidMonitor compact />
         </aside>
       </div>
