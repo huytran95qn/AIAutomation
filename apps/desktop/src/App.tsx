@@ -10,6 +10,6 @@ export default function App() {
   }
 
   return <WorkspaceLayout view={view} navigate={navigate}>
-    <AssistantPage monitorView={view === 'android'} openMonitor={() => navigate('android')}/>
+    <AssistantPage />
   </WorkspaceLayout>;
 }

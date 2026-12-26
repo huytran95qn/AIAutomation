@@ -135,6 +135,18 @@
           "markdownDescription": "Enables the capture_screen command without any pre-configured scope."
         },
         {
+          "description": "Enables the draft_test_rule command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-draft-test-rule",
+          "markdownDescription": "Enables the draft_test_rule command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the find_test_rule command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-find-test-rule",
+          "markdownDescription": "Enables the find_test_rule command without any pre-configured scope."
+        },
+        {
           "description": "Enables the input_device_text command without any pre-configured scope.",
           "type": "string",
           "const": "allow-input-device-text",
@@ -145,6 +157,18 @@
           "type": "string",
           "const": "allow-list-devices",
           "markdownDescription": "Enables the list_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the plan_goal command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-plan-goal",
+          "markdownDescription": "Enables the plan_goal command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_test_rule command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-save-test-rule",
+          "markdownDescription": "Enables the save_test_rule command without any pre-configured scope."
         },
         {
           "description": "Enables the send_device_key command without any pre-configured scope.",
@@ -177,6 +201,18 @@
           "markdownDescription": "Denies the capture_screen command without any pre-configured scope."
         },
         {
+          "description": "Denies the draft_test_rule command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-draft-test-rule",
+          "markdownDescription": "Denies the draft_test_rule command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the find_test_rule command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-find-test-rule",
+          "markdownDescription": "Denies the find_test_rule command without any pre-configured scope."
+        },
+        {
           "description": "Denies the input_device_text command without any pre-configured scope.",
           "type": "string",
           "const": "deny-input-device-text",
@@ -187,6 +223,18 @@
           "type": "string",
           "const": "deny-list-devices",
           "markdownDescription": "Denies the list_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the plan_goal command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-plan-goal",
+          "markdownDescription": "Denies the plan_goal command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_test_rule command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-save-test-rule",
+          "markdownDescription": "Denies the save_test_rule command without any pre-configured scope."
         },
         {
           "description": "Denies the send_device_key command without any pre-configured scope.",

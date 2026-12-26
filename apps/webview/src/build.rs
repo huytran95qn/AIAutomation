@@ -29,6 +29,10 @@ fn main() {
         "input_device_text",
         "send_device_key",
         "analyze_screen",
+        "plan_goal",
+        "find_test_rule",
+        "draft_test_rule",
+        "save_test_rule",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(app_manifest))
         .expect("failed to build Tauri application");

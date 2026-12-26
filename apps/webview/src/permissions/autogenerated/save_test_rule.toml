@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-test-rule"
+description = "Enables the save_test_rule command without any pre-configured scope."
+commands.allow = ["save_test_rule"]
+
+[[permission]]
+identifier = "deny-save-test-rule"
+description = "Denies the save_test_rule command without any pre-configured scope."
+commands.deny = ["save_test_rule"]

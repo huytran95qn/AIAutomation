@@ -9,6 +9,10 @@
     "allow-swipe-device",
     "allow-input-device-text",
     "allow-send-device-key",
-    "allow-analyze-screen"
+    "allow-analyze-screen",
+    "allow-plan-goal",
+    "allow-find-test-rule",
+    "allow-draft-test-rule",
+    "allow-save-test-rule"
   ]
 }

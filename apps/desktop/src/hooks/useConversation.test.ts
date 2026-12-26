@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, isRepeatedActionLimitReached } from './useConversation';
+import { describeAction, isRepeatedActionLimitReached, mentionedDeviceSerials } from './useConversation';
 
 describe('conversation action descriptions', () => {
   it('formats each supported Android action for the activity log', () => {
@@ -20,5 +20,10 @@ describe('conversation action descriptions', () => {
     const action = { type: 'tap' as const, x: 12, y: 34 };
     expect(isRepeatedActionLimitReached(action, 2, 3)).toBe(false);
     expect(isRepeatedActionLimitReached(action, 3, 3)).toBe(true);
+  });
+
+  it('gets target devices from prompt mentions and removes duplicates', () => {
+    expect(mentionedDeviceSerials('@emulator-5554 and @emulator-5556 then @emulator-5554'))
+      .toEqual(['emulator-5554', 'emulator-5556']);
   });
 });

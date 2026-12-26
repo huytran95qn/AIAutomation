@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { AnalyzeScreenInput, Device, ScreenDecision } from '../types/android';
+import type { AnalyzeScreenInput, Device, DraftRuleInput, PlanGoalInput, ScreenDecision, TaskPlan, TestRule } from '../types/android';
 
 export function isAndroidDevicesAvailable(): boolean {
   return isTauri();
@@ -38,4 +38,20 @@ export function sendDeviceKey(serial: string, key: string): Promise<void> {
 
 export function analyzeScreen(input: AnalyzeScreenInput): Promise<ScreenDecision> {
   return invoke<ScreenDecision>('analyze_screen', { input });
+}
+
+export function planGoal(input: PlanGoalInput): Promise<TaskPlan> {
+  return invoke<TaskPlan>('plan_goal', { input });
+}
+
+export function findTestRule(prompt: string): Promise<TestRule | null> {
+  return invoke<TestRule | null>('find_test_rule', { prompt });
+}
+
+export function draftTestRule(input: DraftRuleInput): Promise<string> {
+  return invoke<string>('draft_test_rule', { input });
+}
+
+export function saveTestRule(markdown: string): Promise<TestRule> {
+  return invoke<TestRule>('save_test_rule', { markdown });
 }

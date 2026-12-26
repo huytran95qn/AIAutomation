@@ -8,7 +8,16 @@ function mockRepository(): AndroidDeviceRepository {
     isAvailable: vi.fn(() => true),
     listDevices: vi.fn(async () => [{ serial: 'emulator-5554', state: 'device', model: null }]),
     captureScreen: vi.fn(async () => 'data:image/png;base64,abcd'),
-    analyzeScreen: vi.fn(async () => ({ completed: true, reason: 'Ready', action: null })),
+    analyzeScreen: vi.fn(async () => ({ completed: true, reason: 'Ready', action: null, observedFacts: {} })),
+    planGoal: vi.fn(async () => ({
+      title: 'Open app',
+      summary: 'Open app',
+      facts: [],
+      tasks: [{ id: 'open', title: 'Open', instruction: 'Open app', devices: ['emulator-5554'],       dependsOn: [], ruleStep: '1', cleanup: false, expectedResult: null, expectedText: null, captureAs: null }],
+    })),
+          findTestRule: vi.fn(async () => null),
+          draftTestRule: vi.fn(async () => ''),
+          saveTestRule: vi.fn(),
     performAction: vi.fn(async () => {}),
   };
 }

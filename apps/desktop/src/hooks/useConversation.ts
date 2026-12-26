@@ -1,17 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { AndroidDevicesUseCase } from '../application/useCases/AndroidDevicesUseCase';
-import type { Device, DeviceAction } from '../types/android';
+import type { Device, DeviceAction, PlannedTask, TaskPlan, TestRule } from '../types/android';
 import { publishDevices, subscribeDevices } from '../services/deviceUpdates';
+import {
+  buildTaskSummary,
+  captureFacts,
+  completionProblem,
+  getReadyTasks,
+  resolveTaskPlaceholders,
+  ruleGuidance,
+  splitPhases,
+} from '../application/useCases/taskCoordinator';
 import { useRefInstance } from './useRefInstance';
 
 const MAX_STEPS = 15;
 const ACTION_SETTLE_DELAY_MS = 900;
 const MAX_CONSECUTIVE_IDENTICAL_ACTIONS = 3;
 const MAX_CONSECUTIVE_NO_ACTIONS = 3;
-export const CLAUDE_MODELS = ['sonnet', 'opus', 'fable'] as const;
+export const CLAUDE_MODELS = ['sonnet', 'opus', 'fable', 'haiku'] as const;
 export type ClaudeModel = typeof CLAUDE_MODELS[number];
 
-export type ConversationStatus = 'idle' | 'running' | 'success' | 'error' | 'cancelled';
+export type ConversationStatus = 'idle' | 'running' | 'review' | 'success' | 'error' | 'cancelled';
+/** What the user must approve before any device is touched. */
+export type Review =
+  | { kind: 'draft'; markdown: string }
+  | { kind: 'plan'; rule: TestRule; plan: TaskPlan; devices: string[] };
+type TestRequest = { model: string; prompt: string; devices: string[] };
 export type ConversationMessage = {
   id: number;
   role: 'assistant' | 'user';
@@ -20,6 +34,7 @@ export type ConversationMessage = {
 export type ConversationLog = {
   id: number;
   deviceSerial: string;
+  taskId: string;
   step: number;
   type: 'capture' | 'analysis' | 'action' | 'success' | 'error';
   title: string;
@@ -38,6 +53,15 @@ function errorMessage(error: unknown): string {
 
 function wait(milliseconds: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+function taskFactsToPrompt(plan: TaskPlan | null): string {
+  if (!plan || plan.facts.length === 0) return '(no shared facts yet)';
+  return plan.facts.map(fact => `${fact.key}=${fact.value}`).join('\n');
+}
+
+function factMap(plan: TaskPlan | null): Map<string, string> {
+  return new Map(plan?.facts.map(fact => [fact.key, fact.value]) ?? []);
 }
 
 export function describeAction(action: DeviceAction): string {
@@ -61,12 +85,17 @@ export function isRepeatedActionLimitReached(
   return repetitionCount >= limit;
 }
 
+export function mentionedDeviceSerials(prompt: string): string[] {
+  return [...new Set(
+    [...prompt.matchAll(/@([A-Za-z0-9][A-Za-z0-9._:-]*)/g)].map(match => match[1]),
+  )];
+}
+
 export function useConversation() {
   const useCase = useRefInstance(AndroidDevicesUseCase);
   const available = useCase.isAvailable();
   const [devices, setDevices] = useState<Device[]>([]);
   const [refreshingDevices, setRefreshingDevices] = useState(false);
-  const [selectedDevices, setSelectedDevices] = useState<Set<string>>(new Set());
   const [model, setModel] = useState<ClaudeModel>('sonnet');
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [logs, setLogs] = useState<ConversationLog[]>([]);
@@ -74,6 +103,10 @@ export function useConversation() {
   const [error, setError] = useState('');
   const [currentStep, setCurrentStep] = useState(0);
   const [latestScreenshot, setLatestScreenshot] = useState('');
+  const [taskPlan, setTaskPlan] = useState<TaskPlan | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const requestRef = useRef<TestRequest | null>(null);
+  const taskPlanRef = useRef<TaskPlan | null>(null);
   const id = useRef(0);
   const runToken = useRef(0);
   const running = useRef(false);
@@ -108,10 +141,6 @@ export function useConversation() {
       if (!mounted.current) return;
       setDevices(next);
       publishDevices(next);
-      setSelectedDevices(previous => {
-        const ready = new Set(next.filter(device => device.state === 'device').map(device => device.serial));
-        return new Set([...previous].filter(serial => ready.has(serial)));
-      });
     } catch (caught) {
       if (mounted.current) setError(errorMessage(caught));
     } finally {
@@ -125,10 +154,6 @@ export function useConversation() {
     const unsubscribe = subscribeDevices(next => {
       if (!mounted.current) return;
       setDevices(next);
-      setSelectedDevices(previous => {
-        const ready = new Set(next.filter(device => device.state === 'device').map(device => device.serial));
-        return new Set([...previous].filter(serial => ready.has(serial)));
-      });
     });
     queueMicrotask(() => {
       if (mounted.current && available) void refreshDevices();
@@ -142,55 +167,36 @@ export function useConversation() {
     };
   }, []);
 
-  async function run(goal: string) {
-    const request = goal.trim();
-    if (running.current || !request) return;
-    if (!available) {
-      setError('Conversation requires the Tauri desktop app.');
-      setStatus('error');
-      return;
-    }
-    const targetDevices = devices.filter(device =>
-      device.state === 'device' && selectedDevices.has(device.serial)
-    );
-    if (targetDevices.length === 0) {
-      setError('Select at least one ready Android device.');
-      setStatus('error');
-      return;
-    }
-    if (!model.trim()) {
-      setError('Enter a Claude model alias.');
-      setStatus('error');
-      return;
-    }
-
-    const token = ++runToken.current;
-    running.current = true;
-    setStatus('running');
-    setError('');
-    setCurrentStep(0);
-    setLatestScreenshot('');
-    setMessages([]);
-    setLogs([]);
-    addMessage('user', request);
-
-    try {
-      const results = await Promise.all(targetDevices.map(async device => {
-        const serial = device.serial;
+  async function executeDeviceTask(
+    task: PlannedTask,
+    rule: TestRule,
+    serial: string,
+    tokenToCheck: number,
+  ): Promise<string> {
+        const sharedFacts = factMap(taskPlanRef.current);
+        const resolvedInstruction = resolveTaskPlaceholders(task.instruction, sharedFacts) ?? task.instruction;
+        const resolvedExpectedResult = resolveTaskPlaceholders(task.expectedResult, sharedFacts);
+        const resolvedExpectedText = resolveTaskPlaceholders(task.expectedText, sharedFacts);
+        const reportingRules = [
+          task.captureAs && `When completed, report the exact value shown on screen in observedFacts.${task.captureAs}.`,
+          resolvedExpectedText && `When completed, "${resolvedExpectedText}" must be visible; copy the text you actually see into observedFacts.visibleText.`,
+        ].filter(Boolean).join('\n');
         const history: string[] = [];
+        let rejectedCompletions = 0;
         let previousActionSignature = '';
         let consecutiveIdenticalActions = 0;
         let consecutiveNoActions = 0;
 
         try {
           for (let step = 1; step <= MAX_STEPS; step += 1) {
-            if (!running.current || token !== runToken.current) return 'cancelled';
+            if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
             setCurrentStep(previous => Math.max(previous, step));
             const screenshot = await useCase.captureScreen(serial);
-            if (!running.current || token !== runToken.current) return 'cancelled';
+            if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
             setLatestScreenshot(screenshot);
             addLog({
               deviceSerial: serial,
+              taskId: task.id,
               step,
               type: 'capture',
               title: 'Screen captured',
@@ -201,28 +207,59 @@ export function useConversation() {
 
             const decision = await useCase.analyzeScreen({
               model: model.trim(),
-              goal: request,
+              goal: `${resolveTaskPlaceholders(task.title, sharedFacts)}: ${resolvedInstruction}. Complete only this task.\nShared test facts:\n${taskFactsToPrompt(taskPlanRef.current)}\nExpected result: ${resolvedExpectedResult ?? 'Visually confirm the stated task goal'}\n${reportingRules}\n${ruleGuidance(rule, task)}`,
               screenshot,
               step,
               history,
             });
-            if (!running.current || token !== runToken.current) return 'cancelled';
+            if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
+            const observed = decision.observedFacts ?? {};
+            const facts = factMap(taskPlanRef.current);
+            const problem = decision.completed ? completionProblem(task, observed, facts) : null;
+            for (const [key, value] of Object.entries(observed)) {
+              if (value.trim()) facts.set(`${serial}.${key}`, value.trim());
+            }
+            if (decision.completed && !problem) {
+              captureFacts(task, observed, facts, taskPlanRef.current?.tasks ?? []);
+            }
+            if (taskPlanRef.current) {
+              taskPlanRef.current = {
+                ...taskPlanRef.current,
+                facts: [...facts.entries()].map(([key, value]) => ({ key, value })),
+              };
+              setTaskPlan(taskPlanRef.current);
+            }
             addLog({
               deviceSerial: serial,
+              taskId: task.id,
               step,
               type: 'analysis',
-              title: decision.completed
-                ? 'Goal confirmed'
-                : decision.action
-                  ? 'Next action selected'
-                  : 'Waiting for an updated screen',
-              detail: decision.reason,
-              status: 'success',
+              title: decision.failed
+                ? 'Criterion not met'
+                : problem
+                  ? 'Confirmation rejected'
+                  : decision.completed
+                    ? 'Goal confirmed'
+                    : decision.action
+                      ? 'Next action selected'
+                      : 'Waiting for an updated screen',
+              detail: problem ?? decision.reason,
+              status: decision.failed ? 'error' : 'success',
             });
+
+            if (decision.failed) throw new Error(`Rule not met: ${decision.reason}`);
+            if (problem) {
+              rejectedCompletions += 1;
+              if (rejectedCompletions >= MAX_CONSECUTIVE_NO_ACTIONS) throw new Error(problem);
+              history.push(`Step ${step}: Completion rejected. ${problem}`);
+              await wait(ACTION_SETTLE_DELAY_MS);
+              continue;
+            }
 
             if (decision.completed) {
               addLog({
                 deviceSerial: serial,
+                taskId: task.id,
                 step,
                 type: 'success',
                 title: 'Task completed',
@@ -265,6 +302,7 @@ export function useConversation() {
 
             const actionLog = addLog({
               deviceSerial: serial,
+              taskId: task.id,
               step,
               type: 'action',
               title: describeAction(decision.action),
@@ -273,17 +311,18 @@ export function useConversation() {
               status: 'running',
             });
             await useCase.performAction(serial, decision.action);
-            if (!running.current || token !== runToken.current) return 'cancelled';
+            if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
             updateLog(actionLog, { status: 'success' });
             history.push(`Step ${step}: ${describeAction(decision.action)}. ${decision.reason}`);
             await wait(ACTION_SETTLE_DELAY_MS);
           }
           throw new Error(`The goal was not confirmed after ${MAX_STEPS} steps.`);
         } catch (caught) {
-          if (!running.current || token !== runToken.current) return 'cancelled';
+          if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
           const message = errorMessage(caught);
           addLog({
             deviceSerial: serial,
+            taskId: task.id,
             step: Math.max(1, history.length + 1),
             type: 'error',
             title: 'Conversation stopped',
@@ -292,28 +331,185 @@ export function useConversation() {
           });
           return `error:${message}`;
         }
+    }
+
+  async function runPhase(
+    tasks: PlannedTask[],
+    rule: TestRule,
+    token: number,
+    completed: Set<string>,
+    failed: Set<string>,
+    failures: string[],
+  ) {
+    const pending = new Map(tasks.map(task => [task.id, task]));
+    while (pending.size > 0 && running.current && token === runToken.current) {
+      const ready = getReadyTasks(pending.values(), completed);
+      // Whatever remains depends on a failed task and is reported as blocked.
+      if (ready.length === 0) break;
+      await Promise.all(ready.map(async task => {
+        pending.delete(task.id);
+        // Cleanup cannot restore a value that was never captured.
+        if (task.cleanup && resolveTaskPlaceholders(task.instruction, factMap(taskPlanRef.current))?.includes('{{')) {
+          return;
+        }
+        const results = await Promise.all(task.devices.map(serial =>
+          executeDeviceTask(task, rule, serial, token)
+        ));
+        const errors = results.filter(result => result.startsWith('error:'));
+        if (errors.length > 0) {
+          failed.add(task.id);
+          failures.push(...errors.map(result => `${task.title}: ${result.slice(6)}`));
+        } else if (results.every(result => result === 'success')) {
+          completed.add(task.id);
+        }
       }));
-      if (token !== runToken.current || !mounted.current) return;
-      const failures = results.filter(result => result.startsWith('error:'));
-      const successes = results.filter(result => result === 'success').length;
-      if (failures.length > 0) {
-        setStatus('error');
-        setError(`${successes}/${targetDevices.length} devices completed; ${failures.length} stopped with errors.`);
-        addMessage('assistant', failures[0].slice('error:'.length));
-      } else {
-        setStatus('success');
-        addMessage('assistant', `Completed on ${successes} ${successes === 1 ? 'device' : 'devices'}.`);
-      }
+    }
+  }
+
+  /** Runs one planning or execution phase; a newer phase or a cancel makes it stale. */
+  async function guarded(phase: (token: number) => Promise<void>) {
+    const token = ++runToken.current;
+    running.current = true;
+    setStatus('running');
+    setError('');
+    try {
+      await phase(token);
     } catch (caught) {
       if (token !== runToken.current || !mounted.current) return;
       const message = errorMessage(caught);
       setError(message);
       setStatus('error');
-      addLog({ deviceSerial: '', step: currentStep, type: 'error', title: 'Conversation stopped', detail: message, status: 'error' });
       addMessage('assistant', `The run stopped: ${message}`);
     } finally {
-      if (token === runToken.current && mounted.current) running.current = false;
+      if (token === runToken.current) running.current = false;
     }
+  }
+
+  function awaitReview(next: Review) {
+    setReview(next);
+    setStatus('review');
+  }
+
+  async function planWithRule(rule: TestRule, request: TestRequest, token: number) {
+    const plan = await useCase.planGoal({ ...request, ruleId: rule.id });
+    if (token !== runToken.current) return;
+    taskPlanRef.current = plan;
+    setTaskPlan(plan);
+    awaitReview({ kind: 'plan', rule, plan, devices: request.devices });
+  }
+
+  async function draftRule(request: TestRequest, token: number) {
+    const markdown = await useCase.draftTestRule(request);
+    if (token !== runToken.current) return;
+    awaitReview({ kind: 'draft', markdown });
+  }
+
+  async function run(goal: string) {
+    const request = goal.trim();
+    if (running.current || !request) return;
+    if (!available) {
+      setError('Conversation requires the Tauri desktop app.');
+      setStatus('error');
+      return;
+    }
+    // Mention order decides the device roles: the first is A, the second B.
+    const serials = mentionedDeviceSerials(request);
+    if (serials.length === 0) {
+      setError('Mention at least one ready device in the prompt, for example @emulator-5554.');
+      setStatus('error');
+      return;
+    }
+    const missingSerials = serials.filter(serial =>
+      !devices.some(device => device.serial === serial && device.state === 'device')
+    );
+    if (missingSerials.length > 0) {
+      setError(`Devices not ready or not found: ${missingSerials.join(', ')}.`);
+      setStatus('error');
+      return;
+    }
+    if (!model.trim()) {
+      setError('Enter a Claude model alias.');
+      setStatus('error');
+      return;
+    }
+
+    const next = { model: model.trim(), prompt: request, devices: serials };
+    requestRef.current = next;
+    setCurrentStep(0);
+    setLatestScreenshot('');
+    setTaskPlan(null);
+    taskPlanRef.current = null;
+    setReview(null);
+    setMessages([]);
+    setLogs([]);
+    addMessage('user', request);
+
+    await guarded(async token => {
+      const rule = await useCase.findTestRule(request);
+      if (token !== runToken.current) return;
+      if (rule) await planWithRule(rule, next, token);
+      else await draftRule(next, token);
+    });
+  }
+
+  async function approveDraft(markdown: string) {
+    const request = requestRef.current;
+    if (running.current || !request) return;
+    let saved = false;
+    await guarded(async token => {
+      const rule = await useCase.saveTestRule(markdown);
+      saved = true;
+      if (token !== runToken.current) return;
+      setReview(null);
+      await planWithRule(rule, request, token);
+    });
+    // Keep the edited draft on screen when it could not be saved.
+    if (!saved) awaitReview({ kind: 'draft', markdown });
+  }
+
+  async function draftNewRule() {
+    const request = requestRef.current;
+    if (running.current || !request) return;
+    setReview(null);
+    setTaskPlan(null);
+    taskPlanRef.current = null;
+    await guarded(token => draftRule(request, token));
+  }
+
+  async function startTest() {
+    if (running.current || review?.kind !== 'plan') return;
+    const { rule, plan, devices: serials } = review;
+    setReview(null);
+    await guarded(async token => {
+      const completed = new Set<string>();
+      const failed = new Set<string>();
+      const failures: string[] = [];
+      for (const phase of splitPhases(plan.tasks)) {
+        await runPhase(phase, rule, token, completed, failed, failures);
+      }
+      if (token !== runToken.current) return;
+
+      const passed = completed.size === plan.tasks.length;
+      const reason = passed ? undefined : failures[0] ?? 'One or more coordinated tasks were blocked.';
+      setStatus(passed ? 'success' : 'error');
+      if (!passed) setError(`${completed.size}/${plan.tasks.length} coordinated tasks completed.`);
+      addMessage('assistant', buildTaskSummary(
+        rule,
+        taskPlanRef.current ?? plan,
+        completed,
+        failed,
+        serials.length,
+        reason,
+      ));
+    });
+  }
+
+  function discard() {
+    if (running.current || !review) return;
+    setReview(null);
+    setStatus('cancelled');
+    setError('');
+    addMessage('assistant', 'The test was discarded before touching any device.');
   }
 
   function cancel() {
@@ -324,6 +520,7 @@ export function useConversation() {
     setError('');
     addLog({
       deviceSerial: '',
+      taskId: 'session',
       step: currentStep,
       type: 'error',
       title: 'Conversation cancelled',
@@ -342,13 +539,16 @@ export function useConversation() {
     setError('');
     setCurrentStep(0);
     setLatestScreenshot('');
+    setTaskPlan(null);
+    taskPlanRef.current = null;
+    setReview(null);
+    requestRef.current = null;
   }
 
   return {
     available,
     devices,
     refreshingDevices,
-    selectedDevices,
     model,
     messages,
     logs,
@@ -357,7 +557,12 @@ export function useConversation() {
     currentStep,
     maxSteps: MAX_STEPS,
     latestScreenshot,
-    setSelectedDevices,
+    taskPlan,
+    review,
+    approveDraft,
+    draftNewRule,
+    startTest,
+    discard,
     setModel,
     refreshDevices,
     run,

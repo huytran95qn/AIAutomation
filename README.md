@@ -45,3 +45,5 @@ Mỗi lượt phân tích ghi ảnh PNG vào thư mục tạm `orbit-conversatio
 ## Giới hạn
 
 Conversation dùng tài khoản đăng nhập của Claude CLI và chỉ nhận JSON action có cấu trúc hợp lệ. AI không được cấp action khác ngoài tap, swipe, nhập văn bản ASCII an toàn hoặc phím Android được allowlist. Ảnh được cung cấp cho Claude qua CLI và cần tuân theo chính sách dữ liệu của tài khoản/provider.
+
+Test chỉ chạy theo rule trong [test-rules/](test-rules/README.md). Ứng dụng chọn rule khớp với prompt (hoặc `rule:<id>`), nếu chưa có thì AI soạn nháp để bạn duyệt và lưu. `plan_goal` chuyển rule và prompt thành DAG; code từ chối plan bỏ bước, thêm bước hoặc sai thiết bị, và bắt mỗi bước đợi bước trước hoàn thành. Bạn duyệt plan rồi mới chạy trên thiết bị. Các bước `Dọn dẹp` vẫn chạy khi bước chính thất bại (không chạy khi bạn bấm Dừng). Khi một giá trị chỉ biết được từ màn hình, task ghi nhận nó bằng `captureAs` và các task sau dùng `{{captured.tên}}`, hoặc `{{changed.tên}}` cho một giá trị khác với giá trị hiện tại.

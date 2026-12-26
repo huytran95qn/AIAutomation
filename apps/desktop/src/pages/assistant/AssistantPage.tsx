@@ -8,16 +8,18 @@ import {
   type ClaudeModel,
 } from '../../hooks/useConversation';
 import AndroidMonitor from '../devices/AndroidMonitor';
+import RuleReview from './RuleReview';
 import { friendlyDeviceName } from '../../shared/deviceDisplay';
+import { mentionedDeviceSerials } from '../../hooks/useConversation';
 
 function resultParagraphs(text: string): string[] {
   return text
-    .split(/\n+|(?<=[.!?…])\s+(?=[A-ZÀ-Ỹ])/)
+    .split(/\n+/)
     .map(paragraph => paragraph.trim())
     .filter(Boolean);
 }
 
-export default function AssistantPage({ openMonitor, monitorView }: { openMonitor: () => void; monitorView: boolean }) {
+export default function AssistantPage() {
   const { t } = useAppTranslation();
   const [prompt, setPrompt] = useState("");
   const [selectedStep, setSelectedStep] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
   const processSteps = useMemo(() => {
     const grouped = new Map<string, typeof conversation.logs>();
     for (const log of conversation.logs) {
-      const key = `${log.deviceSerial}:${log.step}`;
+      const key = `${log.deviceSerial}:${log.taskId}:${log.step}`;
       const logs = grouped.get(key) ?? [];
       logs.push(log);
       grouped.set(key, logs);
@@ -43,6 +45,9 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
         step,
         key,
         deviceSerial: logs[0].deviceSerial,
+        taskId: logs[0].taskId,
+        taskTitle: conversation.taskPlan?.tasks.find(task => task.id === logs[0].taskId)?.title
+          ?? logs[0].title,
         title: success?.detail ?? analysis?.detail ?? action?.detail ?? error?.detail ?? logs[0].title,
         action: action?.action,
         actionLabel: action?.title,
@@ -52,7 +57,7 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
         timestamp: logs[logs.length - 1].timestamp,
       };
     });
-  }, [conversation.logs]);
+  }, [conversation.logs, conversation.taskPlan]);
   const selectedProcessStep = selectedStep === null
     ? null
     : processSteps.find(step => step.key === selectedStep) ?? null;
@@ -68,22 +73,26 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
   const isRunning = conversation.status === 'running';
   const sessionGoal = conversation.messages.find(message => message.role === 'user')?.text ?? '';
   const readyDevices = conversation.devices.filter(device => device.state === 'device');
+  const mentionedSerials = mentionedDeviceSerials(prompt);
   const statusText = isRunning
     ? t(TranslationKey.AssistantRunning)
-    : conversation.status === 'success'
-      ? t(TranslationKey.AssistantCompleted)
-      : conversation.status === 'error'
-        ? t(TranslationKey.AssistantFailed)
-        : conversation.status === 'cancelled'
-          ? t(TranslationKey.AssistantCancelled)
-          : t(TranslationKey.AssistantReady);
+    : conversation.status === 'review'
+      ? t(TranslationKey.AssistantAwaitingApproval)
+      : conversation.status === 'success'
+        ? t(TranslationKey.AssistantCompleted)
+        : conversation.status === 'error'
+          ? t(TranslationKey.AssistantFailed)
+          : conversation.status === 'cancelled'
+            ? t(TranslationKey.AssistantCancelled)
+            : t(TranslationKey.AssistantReady);
+  const attention = conversation.status === 'error' || conversation.status === 'cancelled' || Boolean(conversation.error);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const request = prompt;
     const textarea = event.currentTarget.querySelector<HTMLTextAreaElement>('#assistant-input');
     void conversation.run(request);
-    if (!conversation.available || conversation.selectedDevices.size === 0 || !conversation.model.trim()) return;
+    if (!conversation.available || mentionedSerials.length === 0 || !conversation.model.trim()) return;
     setPrompt('');
     if (textarea) textarea.style.height = '120px';
   }
@@ -97,11 +106,6 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
   }
 
   function toggleMentionedDevice(serial: string) {
-    conversation.setSelectedDevices(previous => {
-      const next = new Set(previous);
-      if (next.has(serial)) next.delete(serial); else next.add(serial);
-      return next;
-    });
     setPrompt(previous => previous.replace(/(?:^|\s)@[^@\s]*$/, match => `${match.startsWith(' ') ? ' ' : ''}@${serial} `));
     setMentionOpen(false);
   }
@@ -130,8 +134,8 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
   }
 
   return (
-    <div className={monitorView ? '' : 'mx-auto max-w-[1800px] px-4 py-6 sm:px-8 sm:py-[27px]'}>
-      <div hidden={monitorView}>
+    <div className="mx-auto max-w-[1800px] px-4 py-6 sm:px-8 sm:py-[27px] lg:flex lg:h-full lg:min-h-[720px] lg:flex-col">
+      <div>
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mb-[7px] text-[10px] font-extrabold tracking-[.135em] text-[#8778ef]">
@@ -159,11 +163,10 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
         </div>
       </div>
 
-      <div className={monitorView ? '' : 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_400px]'}>
+      <div className="grid items-start gap-5 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:items-stretchlg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <section
-          hidden={monitorView}
           aria-label={t(TranslationKey.AssistantConversation)}
-          className="overflow-hidden rounded-[13px] border border-[#e7eaf1] bg-white shadow-[0_4px_20px_#1a2c4c08]"
+          className="overflow-hidden lg:flex lg:min-h-0 lg:flex-col rounded-[13px] border border-[#e7eaf1] bg-white shadow-[0_4px_20px_#1a2c4c08]"
         >
           <div className="flex min-h-[66px] items-center justify-between gap-2 border-b border-[#edf0f5] px-5 py-3">
             <div className="flex items-center gap-[11px]">
@@ -212,7 +215,7 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
             </div>
           </div>
 
-          <div className="min-h-[380px] max-h-[620px] overflow-y-auto p-5">
+          <div className="min-h-[380px] max-h-[620px] transform-gpu overflow-y-auto overscroll-contain p-5 lg:max-h-none lg:min-h-[160px] lg:flex-1">
             {!conversation.available && (
               <p role="alert" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
                 {t(TranslationKey.AssistantDesktopRequired)}
@@ -241,6 +244,53 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
                     </div>
                   </div>
                 ))}
+                {(conversation.taskPlan || isRunning) && (
+                <div className="flex gap-2.5">
+                  <div className="grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[9px] bg-violet-50 text-violet-600">
+                    <span className="font-mono text-[12px] font-bold" aria-hidden="true">{'{}'}</span>
+                  </div>
+                  <details className="group max-w-[86%] flex-1 rounded-[3px_11px_11px_11px] border border-violet-100 bg-violet-50/40">
+                    <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-3 [&::-webkit-details-marker]:hidden">
+                      <span className="text-sm text-violet-500 transition group-open:rotate-90" aria-hidden="true">›</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold text-slate-700">
+                          {t(TranslationKey.AssistantExecutionPlan)}
+                        </p>
+                        <p className="mt-1 text-[9px] text-slate-400">
+                          {conversation.taskPlan
+                            ? t(TranslationKey.AssistantPlanTaskCount, { count: conversation.taskPlan.tasks.length })
+                            : t(TranslationKey.AssistantPlanning)}
+                        </p>
+                      </div>
+                    </summary>
+                    <div className="border-t border-violet-100 bg-white/80 p-2">
+                      <div className="mb-2 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={!conversation.taskPlan}
+                          onClick={() => {
+                            if (conversation.taskPlan) void navigator.clipboard.writeText(JSON.stringify(conversation.taskPlan, null, 2));
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[9px] font-semibold text-slate-500 hover:bg-slate-50 disabled:opacity-40"
+                        >
+                          {t(TranslationKey.AssistantCopyPlan)}
+                        </button>
+                      </div>
+                      {conversation.taskPlan ? (
+                        <pre className="max-h-72 overflow-auto rounded-lg bg-slate-950 p-3 text-[9px] leading-5 text-slate-100">
+                          {JSON.stringify(conversation.taskPlan, null, 2)}
+                        </pre>
+                      ) : (
+                        <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-4 text-[10px] text-slate-500">
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
+                          {t(TranslationKey.AssistantPlanning)}
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                </div>
+                )}
+                {conversation.logs.length > 0 && (
                 <div className="flex gap-2.5">
                   <div className="grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[9px] bg-[#7769ee] text-white">
                     <Icon name="spark" className="h-4 w-4" />
@@ -250,7 +300,9 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
                       <span className="text-sm text-[#786be0] transition group-open:rotate-90" aria-hidden="true">›</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="truncate text-[11px] font-bold text-[#4f5670]">{sessionGoal}</p>
+                          <p className="truncate text-[11px] font-bold text-[#4f5670]">
+                            {conversation.taskPlan?.title ?? sessionGoal}
+                          </p>
                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[8px] font-bold ${
                             isRunning ? 'animate-pulse bg-amber-50 text-amber-700' : conversation.status === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
                           }`}>
@@ -263,12 +315,7 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
                       </div>
                     </summary>
                     <div className="space-y-1.5 border-t border-[#ece9fb] bg-white/70 p-2">
-                      {conversation.logs.length === 0 ? (
-                        <div className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-[10px] text-[#7c8498]">
-                          <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
-                          {t(TranslationKey.AssistantRunning)}
-                        </div>
-                      ) : deviceProcesses.map(([serial, steps]) => (
+                      {deviceProcesses.map(([serial, steps]) => (
                         <details key={serial} open className="group/device rounded-lg border border-slate-200 bg-slate-50/70">
                           <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
                             <span className="text-[13px] text-slate-400 transition group-open/device:rotate-90" aria-hidden="true">›</span>
@@ -297,7 +344,8 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
                                   step.status === 'running' ? 'animate-pulse bg-amber-400' : step.status === 'error' ? 'bg-rose-500' : 'bg-emerald-500'
                                 }`} />
                                 <span className="min-w-0 flex-1">
-                                  <span className="block truncate text-[10px] font-semibold text-slate-700">{step.title}</span>
+                                  <span className="block truncate text-[10px] font-semibold text-slate-700">{step.taskTitle}</span>
+                                  <span className="mt-0.5 block truncate text-[9px] text-slate-500">{step.title}</span>
                                   {step.actionLabel && (
                                     <span className="mt-0.5 block truncate text-[9px] text-slate-400">{step.actionLabel}</span>
                                   )}
@@ -313,29 +361,39 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
                     </div>
                   </details>
                 </div>
+                )}
+                {conversation.review && !isRunning && (
+                  <RuleReview
+                    review={conversation.review}
+                    onApproveDraft={markdown => void conversation.approveDraft(markdown)}
+                    onStart={() => void conversation.startTest()}
+                    onDraftNew={() => void conversation.draftNewRule()}
+                    onDiscard={conversation.discard}
+                  />
+                )}
                 {conversation.messages.filter(message => message.role === 'assistant').map(message => (
                   <div key={message.id} className="flex gap-2.5">
                     <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[#7769ee] text-white">
                       <Icon name="spark" className="h-[17px] w-[17px]" />
                     </div>
                     <div className={`max-w-[92%] overflow-hidden rounded-[3px_14px_14px_14px] border bg-white shadow-[0_4px_16px_#1d2b4d0a] ${
-                      conversation.status === 'error' ? 'border-rose-100' : 'border-[#e7e9f2]'
+                      attention ? 'border-rose-100' : 'border-[#e7e9f2]'
                     }`}>
                       <div className={`flex items-center gap-2.5 border-b px-4 py-3 ${
-                        conversation.status === 'error'
+                        attention
                           ? 'border-rose-100 bg-rose-50/70'
                           : 'border-slate-100 bg-slate-50/80'
                       }`}>
                         <span className={`grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${
-                          conversation.status === 'error'
+                          attention
                             ? 'bg-rose-100 text-rose-600'
                             : 'bg-emerald-100 text-emerald-700'
                         }`}>
-                          {conversation.status === 'error' ? '!' : '✓'}
+                          {attention ? '!' : '✓'}
                         </span>
                         <div>
                           <p className="text-[11px] font-bold text-slate-700">
-                            {conversation.status === 'error'
+                            {attention
                               ? t(TranslationKey.AssistantResultAttention)
                               : t(TranslationKey.AssistantResultCompleted)}
                           </p>
@@ -375,7 +433,7 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
                       index === activeMentionIndex ? 'bg-violet-50 ring-1 ring-violet-100' : 'hover:bg-violet-50'
                     }`}
                   >
-                    <span className={`h-2.5 w-2.5 rounded-full border ${conversation.selectedDevices.has(device.serial) ? 'border-violet-600 bg-violet-600' : 'border-slate-300'}`} />
+                    <span className={`h-2.5 w-2.5 rounded-full border ${mentionedSerials.includes(device.serial) ? 'border-violet-600 bg-violet-600' : 'border-slate-300'}`} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[10px] font-bold text-slate-700">{device.serial}</span>
                       <span className="block truncate text-[9px] text-slate-400">{friendlyDeviceName(device)}</span>
@@ -421,9 +479,8 @@ export default function AssistantPage({ openMonitor, monitorView }: { openMonito
             </div>
           </form>
         </section>
-
-        <aside className={monitorView ? '' : 'space-y-4'}>
-          <AndroidMonitor compact={!monitorView} onOpenMonitor={openMonitor} />
+        <aside className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+          <AndroidMonitor compact />
         </aside>
       </div>
       {selectedProcessStep && (

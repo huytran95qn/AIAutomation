@@ -1,6 +1,6 @@
 import { AndroidDeviceRepository } from '../../infrastructure/repositories/AndroidDeviceRepository';
 import { Inject, Injectable } from '../../shared/Decorators';
-import type { AnalyzeScreenInput, Device, DeviceAction, ScreenDecision } from '../../types/android';
+import type { AnalyzeScreenInput, Device, DeviceAction, DraftRuleInput, PlanGoalInput, ScreenDecision, TaskPlan, TestRule } from '../../types/android';
 
 @Injectable()
 export class AndroidDevicesUseCase {
@@ -26,6 +26,22 @@ export class AndroidDevicesUseCase {
 
   analyzeScreen(input: AnalyzeScreenInput): Promise<ScreenDecision> {
     return this.repository.analyzeScreen(input);
+  }
+
+  planGoal(input: PlanGoalInput): Promise<TaskPlan> {
+    return this.repository.planGoal(input);
+  }
+
+  findTestRule(prompt: string): Promise<TestRule | null> {
+    return this.repository.findTestRule(prompt);
+  }
+
+  draftTestRule(input: DraftRuleInput): Promise<string> {
+    return this.repository.draftTestRule(input);
+  }
+
+  saveTestRule(markdown: string): Promise<TestRule> {
+    return this.repository.saveTestRule(markdown);
   }
 
   performAction(serial: string, action: DeviceAction): Promise<void> {

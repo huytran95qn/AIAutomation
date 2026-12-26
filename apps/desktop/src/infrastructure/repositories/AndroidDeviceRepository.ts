@@ -1,15 +1,19 @@
 import {
   analyzeScreen,
   captureScreen,
+  draftTestRule,
+  findTestRule,
   inputDeviceText,
   isAndroidDevicesAvailable,
   listDevices,
+  planGoal,
+  saveTestRule,
   sendDeviceKey,
   swipeDevice,
   tapDevice,
 } from '../../services/androidDevices';
 import { Injectable } from '../../shared/Decorators';
-import type { AnalyzeScreenInput, Device, DeviceAction, ScreenDecision } from '../../types/android';
+import type { AnalyzeScreenInput, Device, DeviceAction, DraftRuleInput, PlanGoalInput, ScreenDecision, TaskPlan, TestRule } from '../../types/android';
 
 @Injectable()
 export class AndroidDeviceRepository {
@@ -27,6 +31,22 @@ export class AndroidDeviceRepository {
 
   analyzeScreen(input: AnalyzeScreenInput): Promise<ScreenDecision> {
     return analyzeScreen(input);
+  }
+
+  planGoal(input: PlanGoalInput): Promise<TaskPlan> {
+    return planGoal(input);
+  }
+
+  findTestRule(prompt: string): Promise<TestRule | null> {
+    return findTestRule(prompt);
+  }
+
+  draftTestRule(input: DraftRuleInput): Promise<string> {
+    return draftTestRule(input);
+  }
+
+  saveTestRule(markdown: string): Promise<TestRule> {
+    return saveTestRule(markdown);
   }
 
   performAction(serial: string, action: DeviceAction): Promise<void> {
