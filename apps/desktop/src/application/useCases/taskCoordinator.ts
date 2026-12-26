@@ -32,6 +32,9 @@ export function ruleGuidance(rule: TestRule, task: Pick<PlannedTask, 'ruleStep'>
   ].filter(Boolean).join('\n');
 }
 
+/** `<name>_selected` captures the option the agent picked in place of `captured.<name>`. */
+const SELECTED_SUFFIX = '_selected';
+
 /** One verdict line per rule step. */
 export function buildTaskSummary(
   rule: TestRule,
@@ -49,10 +52,10 @@ export function buildTaskSummary(
   const passed = rule.steps.every(step => status(step.id) === 'PASS');
   const facts = new Map(plan.facts.map(fact => [fact.key, fact.value]));
   const values = [...facts]
-    .filter(([key]) => key.startsWith('captured.'))
+    .filter(([key]) => key.startsWith('captured.') && !key.endsWith(SELECTED_SUFFIX))
     .map(([key, value]) => {
       const name = key.slice('captured.'.length);
-      const changed = facts.get(`changed.${name}`);
+      const changed = facts.get(`captured.${name}${SELECTED_SUFFIX}`) ?? facts.get(`changed.${name}`);
       return changed ? `${name}: ${value} → ${changed}` : `${name}: ${value}`;
     });
   return [
@@ -89,6 +92,13 @@ export function completionProblem(
 ): string | null {
   if (task.captureAs && !observed[task.captureAs]?.trim()) {
     return `Report the exact visible value in observedFacts.${task.captureAs}.`;
+  }
+  if (task.captureAs?.endsWith(SELECTED_SUFFIX)) {
+    const original = facts.get(`captured.${task.captureAs.slice(0, -SELECTED_SUFFIX.length)}`);
+    const selected = observed[task.captureAs].trim();
+    if (original && selected.normalize('NFC').toLowerCase() === original.normalize('NFC').toLowerCase()) {
+      return `The value is still "${original}", so the new selection was not applied. Pick a different option and confirm it (for example with a Done or OK button) before leaving the list.`;
+    }
   }
   const expected = resolveTaskPlaceholders(task.expectedText, facts);
   if (!expected) return null;

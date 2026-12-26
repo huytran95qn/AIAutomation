@@ -217,7 +217,9 @@ export function useConversation() {
             const facts = factMap(taskPlanRef.current);
             const problem = decision.completed ? completionProblem(task, observed, facts) : null;
             for (const [key, value] of Object.entries(observed)) {
-              if (value.trim()) facts.set(`${serial}.${key}`, value.trim());
+              // Agents sometimes echo the shared fact keys, which already carry the serial.
+              const name = key.startsWith(`${serial}.`) ? key.slice(serial.length + 1) : key;
+              if (value.trim()) facts.set(`${serial}.${name}`, value.trim());
             }
             if (decision.completed && !problem) {
               captureFacts(task, observed, facts, taskPlanRef.current?.tasks ?? []);

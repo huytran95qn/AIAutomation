@@ -111,4 +111,15 @@ describe('task coordinator', () => {
     ]);
     expect(changing.get('changed.sceneName')).toBe('Night Test');
   });
+
+  it('records the option picked from a list and rejects an unchanged selection', () => {
+    const select = { captureAs: 'cycle_selected', expectedText: null };
+    const facts = new Map([['captured.cycle', 'Wool']]);
+    expect(completionProblem(select, { cycle_selected: 'wool' }, facts)).toContain('not applied');
+    expect(completionProblem(select, { cycle_selected: 'Cotton' }, facts)).toBeNull();
+
+    captureFacts(select, { cycle_selected: 'Cotton' }, facts, tasks);
+    expect(resolveTaskPlaceholders('{{captured.cycle_selected}}', facts)).toBe('Cotton');
+    expect(facts.has('changed.cycle_selected')).toBe(false);
+  });
 });
