@@ -12,6 +12,8 @@ import {
   splitPhases,
 } from '../application/useCases/taskCoordinator';
 import { useRefInstance } from './useRefInstance';
+import { useRunHistory } from './useRunHistory';
+import { reopenRun } from '../application/useCases/runHistory';
 
 const MAX_STEPS = 15;
 const ACTION_SETTLE_DELAY_MS = 900;
@@ -25,7 +27,7 @@ export type ConversationStatus = 'idle' | 'running' | 'review' | 'success' | 'er
 export type Review =
   | { kind: 'draft'; markdown: string }
   | { kind: 'plan'; rule: TestRule; plan: TaskPlan; devices: string[] };
-type TestRequest = { model: string; prompt: string; devices: string[] };
+export type TestRequest = { model: string; prompt: string; devices: string[] };
 export type ConversationMessage = {
   id: number;
   role: 'assistant' | 'user';
@@ -112,6 +114,25 @@ export function useConversation() {
   const running = useRef(false);
   const mounted = useRef(false);
   const deviceRefreshLock = useRef(false);
+  const [runInfo, setRunInfo] = useState<{ id: string; conversationId: string; createdAt: number } | null>(null);
+  const conversationIdRef = useRef<string | null>(null);
+  // Problems that are not part of a test run, so they are never saved with one.
+  const [notice, setNotice] = useState('');
+  const history = useRunHistory(
+    runInfo && {
+      ...runInfo,
+      model,
+      status,
+      error,
+      currentStep,
+      messages,
+      taskPlan,
+      review,
+      request: requestRef.current,
+    },
+    logs,
+    caught => setNotice(errorMessage(caught)),
+  );
 
   function nextId() {
     id.current += 1;
@@ -142,7 +163,7 @@ export function useConversation() {
       setDevices(next);
       publishDevices(next);
     } catch (caught) {
-      if (mounted.current) setError(errorMessage(caught));
+      if (mounted.current) setNotice(errorMessage(caught));
     } finally {
       deviceRefreshLock.current = false;
       if (mounted.current) setRefreshingDevices(false);
@@ -410,33 +431,33 @@ export function useConversation() {
     const request = goal.trim();
     if (running.current || !request) return;
     if (!available) {
-      setError('Conversation requires the Tauri desktop app.');
-      setStatus('error');
+      setNotice('Conversation requires the Tauri desktop app.');
       return;
     }
     // Mention order decides the device roles: the first is A, the second B.
     const serials = mentionedDeviceSerials(request);
     if (serials.length === 0) {
-      setError('Mention at least one ready device in the prompt, for example @emulator-5554.');
-      setStatus('error');
+      setNotice('Mention at least one ready device in the prompt, for example @emulator-5554.');
       return;
     }
     const missingSerials = serials.filter(serial =>
       !devices.some(device => device.serial === serial && device.state === 'device')
     );
     if (missingSerials.length > 0) {
-      setError(`Devices not ready or not found: ${missingSerials.join(', ')}.`);
-      setStatus('error');
+      setNotice(`Devices not ready or not found: ${missingSerials.join(', ')}.`);
       return;
     }
     if (!model.trim()) {
-      setError('Enter a Claude model alias.');
-      setStatus('error');
+      setNotice('Enter a Claude model alias.');
       return;
     }
 
     const next = { model: model.trim(), prompt: request, devices: serials };
     requestRef.current = next;
+    setNotice('');
+    setError('');
+    conversationIdRef.current ??= crypto.randomUUID();
+    setRunInfo({ id: crypto.randomUUID(), conversationId: conversationIdRef.current, createdAt: Date.now() });
     setCurrentStep(0);
     setLatestScreenshot('');
     setTaskPlan(null);
@@ -532,9 +553,50 @@ export function useConversation() {
     addMessage('assistant', 'The run was cancelled.');
   }
 
+  async function openRun(runId: string) {
+    if (running.current) return;
+    const token = ++runToken.current;
+    try {
+      const stored = await history.open(runId);
+      if (!stored || token !== runToken.current || !mounted.current) return;
+      const run = reopenRun(stored);
+      id.current = Math.max(0, ...run.messages.map(item => item.id), ...run.logs.map(item => item.id));
+      conversationIdRef.current = run.conversationId;
+      requestRef.current = run.request;
+      taskPlanRef.current = run.taskPlan;
+      setRunInfo({ id: run.id, conversationId: run.conversationId, createdAt: run.createdAt });
+      setModel(run.model as ClaudeModel);
+      setMessages(run.messages);
+      setLogs(run.logs);
+      setStatus(run.status);
+      setError(run.error);
+      setNotice('');
+      setCurrentStep(run.currentStep);
+      setLatestScreenshot([...run.logs].reverse().find(log => log.screenshot)?.screenshot ?? '');
+      setTaskPlan(run.taskPlan);
+      setReview(run.review);
+    } catch (caught) {
+      setNotice(errorMessage(caught));
+    }
+  }
+
+  async function deleteSavedRun(runId: string) {
+    if (running.current) return;
+    try {
+      // Clear the view first so the deleted run is not saved again.
+      if (runInfo?.id === runId) reset();
+      await history.remove(runId);
+    } catch (caught) {
+      setNotice(errorMessage(caught));
+    }
+  }
+
   function reset() {
     if (running.current) return;
     runToken.current += 1;
+    setRunInfo(null);
+    setNotice('');
+    conversationIdRef.current = null;
     setMessages([]);
     setLogs([]);
     setStatus('idle');
@@ -555,7 +617,11 @@ export function useConversation() {
     messages,
     logs,
     status,
-    error,
+    error: notice || error,
+    conversations: history.conversations,
+    activeRunId: runInfo?.id ?? null,
+    openRun,
+    deleteSavedRun,
     currentStep,
     maxSteps: MAX_STEPS,
     latestScreenshot,

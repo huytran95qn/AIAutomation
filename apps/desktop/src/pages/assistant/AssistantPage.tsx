@@ -1,4 +1,6 @@
-import { type ChangeEvent, type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type KeyboardEvent, useContext, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { SidebarSlotContext } from '../../layouts/sidebarSlot';
 import { TranslationKey } from '../../configs/TranslationKey';
 import { useAppTranslation } from '../../configs/useAppTranslation';
 import Icon from '../../components/Icon';
@@ -9,6 +11,7 @@ import {
 } from '../../hooks/useConversation';
 import AndroidMonitor from '../devices/AndroidMonitor';
 import RuleReview from './RuleReview';
+import RunHistory from './RunHistory';
 import { friendlyDeviceName } from '../../shared/deviceDisplay';
 import { mentionedDeviceSerials } from '../../hooks/useConversation';
 
@@ -26,6 +29,7 @@ export default function AssistantPage() {
   const [mentionOpen, setMentionOpen] = useState(false);
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const conversation = useConversation();
+  const sidebarSlot = useContext(SidebarSlotContext);
   const processSteps = useMemo(() => {
     const grouped = new Map<string, typeof conversation.logs>();
     for (const log of conversation.logs) {
@@ -239,7 +243,7 @@ export default function AssistantPage() {
               <div className="space-y-4">
                 {conversation.messages.filter(message => message.role === 'user').map(message => (
                   <div key={message.id} className="flex justify-end gap-2.5">
-                    <div className="max-w-[86%] rounded-[11px_3px_11px_11px] bg-[#7667ee] px-3.5 py-3 text-[11px] leading-[1.65] text-white">
+                    <div className="max-w-[86%] whitespace-pre-wrap break-words rounded-[11px_3px_11px_11px] bg-[#7667ee] px-3.5 py-3 text-[11px] leading-[1.65] text-white">
                       {message.text}
                     </div>
                   </div>
@@ -483,6 +487,19 @@ export default function AssistantPage() {
           <AndroidMonitor compact />
         </aside>
       </div>
+      {sidebarSlot && createPortal(
+        <RunHistory
+          conversations={conversation.conversations}
+          activeRunId={conversation.activeRunId}
+          disabled={isRunning}
+          onOpen={id => {
+            setSelectedStep(null);
+            void conversation.openRun(id);
+          }}
+          onDelete={id => void conversation.deleteSavedRun(id)}
+        />,
+        sidebarSlot,
+      )}
       {selectedProcessStep && (
         <div
           role="presentation"
