@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI AV Plugin Testing — Project Overview</title>
+<style>
+  :root{--ink:#17233d;--muted:#5d6880;--bg:#f4f6fb;--card:#fff;--line:#e3e7f0;--brand:#6a5be8;--navy:#121b32;--ok:#0f8a5f;--warn:#a96300;--bad:#c2334d}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;font-size:clamp(14px,1.25vw,19px)}
+  .slide{display:none;min-height:100vh;padding:5vh 7vw 90px;flex-direction:column;justify-content:center}
+  .slide.on{display:flex}
+  .eyebrow{color:var(--brand);font-weight:700;font-size:.78em;letter-spacing:.12em;text-transform:uppercase}
+  h1{font-size:2.9em;line-height:1.15;margin:.3em 0}
+  h2{font-size:1.9em;line-height:1.2;margin:.2em 0 .9em}
+  h3{font-size:1.05em;margin-bottom:.3em}
+  p.lead{font-size:1.2em;color:var(--muted);max-width:52em}
+  ul{padding-left:1.1em}
+  li{margin:.3em 0}
+  .grid{display:grid;gap:1em;grid-template-columns:repeat(auto-fit,minmax(15em,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1em 1.3em}
+  .card p,.card li{color:var(--muted);font-size:.92em}
+  .note{margin-top:1.2em;border-left:4px solid var(--brand);background:#edebff;padding:.8em 1.1em;border-radius:0 10px 10px 0}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;font-size:.92em}
+  th,td{text-align:left;padding:.65em 1em;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--navy);color:#fff;font-weight:600}
+  .flow{display:flex;flex-wrap:wrap;gap:.6em;align-items:stretch;counter-reset:s}
+  .flow div{flex:1 1 10em;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:12px;padding:.9em 1em}
+  .flow div::before{counter-increment:s;content:counter(s);display:block;font-weight:800;color:var(--brand);font-size:1.4em}
+  .flow p{color:var(--muted);font-size:.88em}
+  .tag{display:inline-block;border-radius:99px;padding:0 .7em;font-size:.82em;font-weight:700;white-space:nowrap}
+  .ok{background:#dcf3ea;color:var(--ok)}.warn{background:#fdefd6;color:var(--warn)}.bad{background:#fbe2e7;color:var(--bad)}
+  pre{background:var(--navy);color:#dfe4f2;border-radius:14px;padding:1.2em 1.4em;font:0.85em/1.7 Consolas,monospace;white-space:pre-wrap}
+  code{font-family:Consolas,monospace;background:#edebff;border-radius:5px;padding:0 .35em;font-size:.92em}
+  .cover{background:var(--navy);color:#fff}
+  .cover .lead{color:#b6c0d8}.cover .eyebrow{color:#a59bff}
+  .chips{display:flex;flex-wrap:wrap;gap:.6em;margin-top:2em}
+  .chips span{border:1px solid #34405f;border-radius:99px;padding:.3em 1em;font-size:.88em;color:#d5dbea}
+  .ba{display:grid;gap:1em;grid-template-columns:repeat(auto-fit,minmax(20em,1fr))}
+  .before{border-top:5px solid var(--bad)}.after{border-top:5px solid var(--ok)}
+  .ba ol{padding-left:1.4em;margin-top:.5em;color:var(--muted)}.ba li{margin:.2em 0}
+  .card.after p{margin-top:.8em}
+  .picture{display:block;width:100%;max-height:54vh}
+  .picture text{font-family:"Segoe UI",system-ui,sans-serif;fill:#17233d}
+  .picture .small{font-size:16px;fill:#5d6880}
+  .picture .name{font-size:20px;font-weight:700}
+  .picture .step{font-size:17px;font-weight:700;fill:#6a5be8}
+  .picture .wire{fill:none;stroke:#6a5be8;stroke-width:3;marker-end:url(#arrow)}
+  .picture .device{stroke:#0f8a5f;stroke-dasharray:8 6;marker-end:url(#arrow-green)}
+  nav{position:fixed;right:18px;bottom:16px;display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:14px;color:var(--muted)}
+  nav button{border:0;background:var(--brand);color:#fff;border-radius:99px;width:30px;height:30px;cursor:pointer;font-size:15px}
+  @media print{
+    @page{size:A4 landscape;margin:0}
+    body{font-size:11.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .slide{display:flex;min-height:0;height:210mm;padding:14mm 16mm;break-after:page;overflow:hidden}
+    .picture{max-height:140mm}
+    nav{display:none}
+  }
+</style>
+</head>
+<body>
+
+<section class="slide cover">
+  <div class="eyebrow">Project overview · December 2026</div>
+  <h1>AI AV Plugin Testing</h1>
+  <p class="lead">A desktop app where you describe a test case in plain language, and AI runs it on one or more Android devices and reports PASS / FAIL.</p>
+  <div class="chips"><span>Desktop app (Windows)</span><span>Multiple devices at once</span><span>Claude AI</span><span>Human approval before running</span></div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">The big picture</div>
+  <h2>You write one sentence. AI AV Plugin Testing does the tapping.</h2>
+  <svg class="picture" viewBox="0 0 1200 500" role="img" aria-label="The QA engineer gives AI AV Plugin Testing a goal. AI AV Plugin Testing sends screenshots to AI, receives the next action, performs it on phone A and phone B, and returns a PASS or FAIL report. Phone A changes the sound mode on the soundbar and phone B shows the synced result.">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6a5be8"/></marker>
+      <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0f8a5f"/></marker>
+    </defs>
+
+    <!-- QA engineer -->
+    <circle cx="100" cy="212" r="34" fill="#ffd9b3"/>
+    <path d="M42 322q0-66 58-66t58 66z" fill="#6a5be8"/>
+    <rect x="62" y="292" width="76" height="46" rx="5" fill="#121b32"/>
+    <rect x="46" y="338" width="108" height="8" rx="4" fill="#8b95ab"/>
+    <text class="name" x="100" y="378" text-anchor="middle">QA engineer</text>
+
+    <!-- AI AV Plugin Testing app -->
+    <rect x="300" y="190" width="240" height="160" rx="18" fill="#121b32"/>
+    <circle cx="420" cy="238" r="24" fill="#7768f8"/>
+    <path d="M420 224l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#fff"/>
+    <text x="420" y="291" text-anchor="middle" style="fill:#fff;font-size:24px;font-weight:700">AI AV Plugin</text>
+    <text x="420" y="318" text-anchor="middle" style="fill:#fff;font-size:24px;font-weight:700">Testing</text>
+    <text x="420" y="341" text-anchor="middle" style="fill:#b6c0d8;font-size:15px">desktop app</text>
+
+    <!-- AI -->
+    <path d="M350 100c-38 0-38-52 0-52 4-36 62-44 78-14 26-26 74-8 66 22 34 4 30 44-4 44z" fill="#edebff" stroke="#6a5be8" stroke-width="3"/>
+    <text class="name" x="425" y="80" text-anchor="middle">Claude AI</text>
+
+    <!-- Phone A -->
+    <rect x="700" y="30" width="125" height="200" rx="18" fill="#17233d"/>
+    <rect x="709" y="46" width="107" height="168" rx="8" fill="#fff"/>
+    <text class="small" x="762" y="80" text-anchor="middle">Sound mode</text>
+    <text class="name" x="762" y="112" text-anchor="middle">Surround</text>
+    <rect x="721" y="156" width="83" height="34" rx="17" fill="#6a5be8"/>
+    <text x="762" y="178" text-anchor="middle" style="fill:#fff;font-size:14px;font-weight:700">Apply</text>
+    <text class="name" x="762" y="254" text-anchor="middle">Phone A</text>
+
+    <!-- Phone B -->
+    <rect x="700" y="272" width="125" height="200" rx="18" fill="#17233d"/>
+    <rect x="709" y="288" width="107" height="168" rx="8" fill="#fff"/>
+    <text class="small" x="762" y="322" text-anchor="middle">Sound mode</text>
+    <text class="name" x="762" y="354" text-anchor="middle">Surround</text>
+    <circle cx="762" cy="412" r="24" fill="#0f8a5f"/>
+    <path d="M750 412l9 9 16-18" fill="none" stroke="#fff" stroke-width="5"/>
+    <text class="name" x="762" y="494" text-anchor="middle">Phone B</text>
+
+    <!-- Soundbar -->
+    <rect x="1000" y="225" width="185" height="70" rx="22" fill="#17233d"/>
+    <circle cx="1032" cy="260" r="18" fill="#edebff" stroke="#6a5be8" stroke-width="4"/>
+    <circle cx="1153" cy="260" r="18" fill="#edebff" stroke="#6a5be8" stroke-width="4"/>
+    <rect x="1061" y="250" width="63" height="20" rx="5" fill="#dcf3ea"/>
+    <path d="M1062 210q30-24 60 0M1046 192q46-36 92 0" fill="none" stroke="#6a5be8" stroke-width="5" stroke-linecap="round"/>
+    <text class="name" x="1092" y="326" text-anchor="middle">Soundbar</text>
+
+    <!-- Connections -->
+    <path class="wire" d="M175 240H292"/>
+    <text class="step" x="233" y="226" text-anchor="middle">① Goal</text>
+    <path class="wire" d="M295 310H180"/>
+    <text class="step" x="233" y="338" text-anchor="middle">⑤ Report</text>
+    <path class="wire" d="M385 186V112"/>
+    <text class="step" x="373" y="155" text-anchor="end">② Screenshot</text>
+    <path class="wire" d="M460 108V182"/>
+    <text class="step" x="474" y="155">③ Next action</text>
+    <path class="wire" d="M545 225L690 140"/>
+    <path class="wire" d="M545 315L690 385"/>
+    <text class="step" x="610" y="266" text-anchor="middle">④ Tap / swipe</text>
+    <text class="small" x="610" y="290" text-anchor="middle">on both phones</text>
+    <path class="wire device" d="M832 140L992 225"/>
+    <text class="small" x="845" y="128">Change mode</text>
+    <path class="wire device" d="M992 310L832 385"/>
+    <text class="small" x="925" y="370">Synced</text>
+  </svg>
+  <div class="note">Steps ② to ④ repeat until the AI can confirm the goal from the screen.</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Before / After</div>
+  <h2>Same test case: syncing a soundbar sound mode across two phones</h2>
+  <div class="ba">
+    <div class="card before">
+      <h3><span class="tag bad">Before</span> Manual testing</h3>
+      <ol>
+        <li>Open SmartThings on phone A, go to the soundbar</li>
+        <li>Open SmartThings on phone B, go to the soundbar</li>
+        <li>Remember the current sound mode</li>
+        <li>Change the sound mode on phone A</li>
+        <li>Wait for the soundbar to apply it</li>
+        <li>Compare screens A and B by eye</li>
+        <li>Restore the original sound mode</li>
+        <li>Take screenshots and write down the result</li>
+      </ol>
+    </div>
+    <div class="card after">
+      <h3><span class="tag ok">After</span> With AI AV Plugin Testing</h3>
+      <ol>
+        <li>Type one line: <code>rule:sync-sound-mode-smartthings-soundbar @A @B</code></li>
+        <li>Review the AI's plan and click <b>Run test</b></li>
+        <li>Read the PASS / FAIL report, check screenshots if needed</li>
+      </ol>
+      <p>The AI opens the app, changes the sound mode, checks both phones, restores the original value and keeps a log.</p>
+    </div>
+  </div>
+  <div class="note">The QA role shifts from <b>performing every step</b> to <b>approving the plan and checking the result</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Before / After</div>
+  <h2>What changes</h2>
+  <table>
+    <tr><th style="width:13em">Area</th><th>Before: manual</th><th>After: AI AV Plugin Testing</th></tr>
+    <tr><td><b>Device interaction</b></td><td>QA taps every step on every phone</td><td>AI operates the phones; independent tasks run in parallel</td></tr>
+    <tr><td><b>Repeating a test</b></td><td>Start over; steps can be missed</td><td>Reuse a rule; code requires every step, in order, in the plan</td></tr>
+    <tr><td><b>Cross-device checks</b></td><td>Compared by eye</td><td>A value read on phone A is used to check phone B</td></tr>
+    <tr><td><b>Evidence for failures</b></td><td>Screenshots and notes by hand</td><td>Step-by-step log and screenshots saved automatically</td></tr>
+    <tr><td><b>Writing a new test</b></td><td>Write the test case document</td><td>AI drafts a rule; QA edits and saves it</td></tr>
+    <tr><td><b>Trade-off</b></td><td>QA time and effort</td><td>AI cost, screenshots leave the machine, AI verdicts need checking</td></tr>
+  </table>
+  <div class="note">Time savings have <b>not been measured yet</b>; measuring them is a goal of the pilot.</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Solution</div>
+  <h2>Describe the goal; the AI reads the screen and acts</h2>
+  <pre>Open the SmartThings app @emulator-5554
+rule:sync-sound-mode-smartthings-soundbar @PHONE_A @PHONE_B</pre>
+  <div class="grid" style="margin-top:1em">
+    <div class="card"><h3>No scripting</h3><p>Requests are ordinary sentences. Use <b>@</b> to pick devices; mention order sets roles A, B, C.</p></div>
+    <div class="card"><h3>Screenshot-based</h3><p>The AI decides the next step from what is on screen, without relying on selectors inside the app under test.</p></div>
+    <div class="card"><h3>Under control</h3><p>The user approves the plan before any device is touched.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">User flow</div>
+  <h2>From request to result</h2>
+  <div class="flow">
+    <div><h3>Request</h3><p>Pick devices with @, choose a model, optionally name a saved rule.</p></div>
+    <div><h3>AI plans</h3><p>Splits the goal into ordered tasks, each assigned to devices.</p></div>
+    <div><h3>You approve</h3><p>Review the plan, pass criteria and forbidden actions. Run or discard.</p></div>
+    <div><h3>AI executes</h3><p>Capture → analyze → one action → wait for the screen → repeat.</p></div>
+    <div><h3>Result</h3><p>PASS / FAIL per step, with logs and screenshots.</p></div>
+  </div>
+  <div class="note">No rule for a new scenario yet? The AI can <b>draft one</b> for QA to edit and save for reuse.</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Current features</div>
+  <h2>What exists today</h2>
+  <div class="grid">
+    <div class="card"><h3>Chat-driven testing</h3><p>Choose a Claude model (sonnet, opus, fable, haiku). English and Vietnamese interface.</p></div>
+    <div class="card"><h3>Parallel devices</h3><p>Independent tasks run at the same time; values read on one device can verify another.</p></div>
+    <div class="card"><h3>Reusable test rules</h3><p>Markdown files with preconditions, steps, pass criteria, forbidden actions and cleanup.</p></div>
+    <div class="card"><h3>Live screens</h3><p>A live view of each device inside the app, next to the AI's step timeline.</p></div>
+    <div class="card"><h3>Test history</h3><p>Conversations, plans, logs and screenshots stored locally; reopen or delete.</p></div>
+    <div class="card"><h3>Device management</h3><p>List ADB devices (real or emulated) and capture screens to compare.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Demo scenario</div>
+  <h2>Sync a soundbar sound mode between two phones through SmartThings</h2>
+  <table>
+    <tr><th style="width:9em">Step</th><th>Action</th><th style="width:8em">Device</th></tr>
+    <tr><td>1</td><td>Open SmartThings and go to "Soundbar QA"</td><td>A and B</td></tr>
+    <tr><td>2</td><td>Choose a sound mode different from the current one</td><td>A</td></tr>
+    <tr><td>3</td><td>Check that both phones show the new sound mode</td><td>A and B</td></tr>
+    <tr><td>Cleanup</td><td>Restore the original sound mode</td><td>A</td></tr>
+  </table>
+  <div class="note"><b>Forbidden:</b> raising the volume, removing the soundbar, factory reset, signing out of the account.</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Output</div>
+  <h2>A report after every run</h2>
+  <pre>PASS — Sync soundbar sound mode between two devices
+Rule: sync-sound-mode-smartthings-soundbar
+PASS · 1) Open SmartThings on devices A and B …
+PASS · 2) Choose a different sound mode on A …
+PASS · 3) Check A and B …
+PASS · C1) Restore the original sound mode …
+sound_mode: Standard → Surround
+4/4 tasks · 2 devices</pre>
+  <p style="color:var(--muted);margin-top:.8em;font-size:.85em">Illustration of the report format, not the result of a real run.</p>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Reliability &amp; safety</div>
+  <h2>The AI does not get a free hand</h2>
+  <table>
+    <tr><th>Safeguard</th><th>What it does</th><th style="width:11em">Enforced by</th></tr>
+    <tr><td>Plan approval</td><td>No device is touched without consent</td><td><span class="tag ok">Code</span></td></tr>
+    <tr><td>Plan checked against the rule</td><td>Rejects skipped or extra steps, wrong devices or wrong order</td><td><span class="tag ok">Code</span></td></tr>
+    <tr><td>Limited actions</td><td>Only tap, swipe, ASCII text input and a few allowed keys</td><td><span class="tag ok">Code</span></td></tr>
+    <tr><td>Loop protection</td><td>Max 15 steps per task; stops after 3 identical actions or 3 checks with no action</td><td><span class="tag ok">Code</span></td></tr>
+    <tr><td>Cleanup</td><td>Still runs when a main step fails (not when the user presses Stop)</td><td><span class="tag ok">Code</span></td></tr>
+    <tr><td>PASS / FAIL verdict</td><td>Each step is confirmed from screenshots</td><td><span class="tag warn">AI judgment</span></td></tr>
+    <tr><td>"Forbidden" list in a rule</td><td>Given to the AI as instructions; not yet blocked by code</td><td><span class="tag warn">AI compliance</span></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Architecture</div>
+  <h2>Runs on the user's machine, no server needed</h2>
+  <table>
+    <tr><th style="width:14em">Component</th><th>Role</th><th style="width:15em">Technology</th></tr>
+    <tr><td><b>User interface</b></td><td>Chat, plan review, task coordination, history</td><td>React, TypeScript, Tailwind</td></tr>
+    <tr><td><b>Desktop shell</b></td><td>App window, bridge to the backend, embedded live screens</td><td>Tauri (Rust), scrcpy</td></tr>
+    <tr><td><b>Backend</b></td><td>Planning, screen analysis, rule management; opens no network port</td><td>NestJS, Claude CLI</td></tr>
+    <tr><td><b>Device control</b></td><td>Device list, screenshots, input actions</td><td>Rust + ADB</td></tr>
+  </table>
+  <div class="note">Data that leaves the machine: <b>screenshots and request text</b> are sent to Claude through the signed-in CLI account.</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Status</div>
+  <h2>Preview build: the main flow is in place</h2>
+  <div class="grid">
+    <div class="card"><h3><span class="tag ok">Available</span></h3><ul><li>Planning, approval and multi-device execution</li><li>Test rules and AI-drafted rules</li><li>Live screens and test history</li><li>54 automated unit tests pass (2 tests needing a real environment are skipped)</li></ul></div>
+    <div class="card"><h3><span class="tag warn">Not yet</span></h3><ul><li>Test suites, Reports and Settings pages ("Coming soon")</li><li>Installer and auto-update</li><li>Report export to file</li><li>Scheduled or CI runs</li></ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Limitations &amp; risks</div>
+  <h2>What to be aware of</h2>
+  <table>
+    <tr><th>Risk</th><th>Impact</th><th>Proposed response</th></tr>
+    <tr><td>AI may misread a screen</td><td>Wrong PASS / FAIL</td><td>Measure accuracy against manual QA; keep screenshots as evidence</td></tr>
+    <tr><td>Screenshots are sent externally</td><td>Exposure of internal or personal data</td><td>Get security approval; use test accounts and dummy data</td></tr>
+    <tr><td>Depends on Claude CLI and a signed-in account</td><td>Rate limits, cost, hard to share across a team</td><td>Move to the company's AI Cloud API</td></tr>
+    <tr><td>Every step waits for the AI</td><td>Runs may be slow</td><td>Measure real timings; use a faster model for simple steps</td></tr>
+    <tr><td>Text input is ASCII only</td><td>Cannot test Vietnamese text entry</td><td>Add Unicode input if needed</td></tr>
+    <tr><td>Live screen is Windows only</td><td>Limits where it can be used</td><td>Agree on target platforms before scaling</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">What's next</div>
+  <h2>From single tests to whole test suites</h2>
+  <table>
+    <tr><th style="width:14em">Item</th><th>Value</th><th>Work needed / conditions</th></tr>
+    <tr><td><b>Use the company's AI Cloud API</b></td><td>Track cost per test; manage accounts and data under company policy</td><td>Replace the Claude CLI layer in the backend. The API must accept images and return structured output</td></tr>
+    <tr><td><b>Run many tests at once</b></td><td>Use more devices and shorten suite run time</td><td>A test queue; one test per device at a time; API rate limits</td></tr>
+    <tr><td><b>Import Excel and run everything</b></td><td>Reuse existing test cases instead of typing them one by one</td><td>Agree on an Excel template; turn each case into a plan; export results to Excel</td></tr>
+  </table>
+  <h3 style="margin:1.2em 0 .6em">Excel-driven flow</h3>
+  <div class="flow">
+    <div><p>Upload an Excel file of test cases</p></div>
+    <div><p>AI reads it and plans each case</p></div>
+    <div><p>QA approves the whole suite once</p></div>
+    <div><p>Tests are assigned to free devices and run</p></div>
+    <div><p>Report: PASS / FAIL and cost per case</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Proposed next steps</div>
+  <h2>Roadmap</h2>
+  <div class="flow">
+    <div><h3>Pilot and measure</h3><p>Pick 5–10 real test cases. Measure accuracy, time and cost against manual testing.</p></div>
+    <div><h3>Company AI API</h3><p>Switch to the internal API and record cost per test.</p></div>
+    <div><h3>Suite runs</h3><p>Excel import, concurrent tests, report export.</p></div>
+    <div><h3>Team rollout</h3><p>Installer, test suite management, scheduled or CI runs.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Decisions needed</div>
+  <h2>What we are asking for</h2>
+  <div class="grid">
+    <div class="card"><h3>1. Pilot scope</h3><p>Which app and test cases come first? Which QA engineer joins?</p></div>
+    <div class="card"><h3>2. Resources</h3><p>Test devices, a SmartThings QA account, access to the company AI Cloud API, and budget.</p></div>
+    <div class="card"><h3>3. Security</h3><p>Are we allowed to send app screenshots to the AI service?</p></div>
+    <div class="card"><h3>4. Success criteria</h3><p>What accuracy and time savings justify further investment?</p></div>
+  </div>
+</section>
+
+<nav aria-label="Slide navigation">
+  <button id="prev" aria-label="Previous slide">‹</button>
+  <span id="count"></span>
+  <button id="next" aria-label="Next slide">›</button>
+</nav>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let current = 0;
+  function show(index) {
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    slides.forEach((slide, i) => slide.classList.toggle('on', i === current));
+    document.getElementById('count').textContent = `${current + 1} / ${slides.length}`;
+    history.replaceState(null, '', `#${current + 1}`);
+    scrollTo(0, 0);
+  }
+  document.getElementById('prev').onclick = () => show(current - 1);
+  document.getElementById('next').onclick = () => show(current + 1);
+  addEventListener('keydown', event => {
+    if (['ArrowRight', 'PageDown', ' '].includes(event.key)) { event.preventDefault(); show(current + 1); }
+    if (['ArrowLeft', 'PageUp'].includes(event.key)) { event.preventDefault(); show(current - 1); }
+    if (event.key === 'Home') show(0);
+    if (event.key === 'End') show(slides.length - 1);
+  });
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
