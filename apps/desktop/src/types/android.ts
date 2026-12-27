@@ -1,5 +1,18 @@
 export type Device = { serial: string; state: string; model: string | null };
 
+/** Vị trí cửa sổ nhúng, tính bằng pixel vật lý trong cửa sổ app. */
+export type MirrorBounds = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  clipLeft: number;
+  clipTop: number;
+  clipRight: number;
+  clipBottom: number;
+  radius: number;
+};
+
 export type Capture =
   | { status: 'loading' }
   | { status: 'ready'; url: string; capturedAt: number }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-foreground-package"
+description = "Enables the foreground_package command without any pre-configured scope."
+commands.allow = ["foreground_package"]
+
+[[permission]]
+identifier = "deny-foreground-package"
+description = "Denies the foreground_package command without any pre-configured scope."
+commands.deny = ["foreground_package"]

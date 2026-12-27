@@ -56,6 +56,9 @@ describe('translation resources', () => {
           error: 'offline',
           step: 1,
           steps: 15,
+          detail: 'line 1',
+          expected: 'com.example.app',
+          actual: 'com.example.other',
           date: new Date('2024-01-02T03:04:05Z'),
         };
         expect(i18n.exists(key, options), `${language}: ${key}`).toBe(true);

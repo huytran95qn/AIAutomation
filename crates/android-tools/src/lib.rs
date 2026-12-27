@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 const MAX_SERIAL: usize = 128;
 const MAX_TEXT: usize = 4096;
+const MAX_PACKAGE: usize = 255;
 const MAX_LIST: usize = 1024 * 1024;
 const MAX_STDERR: usize = 64 * 1024;
 const MAX_COMMAND_OUTPUT: usize = 64 * 1024;
@@ -91,6 +92,64 @@ pub fn key_event(serial: &str, key: &str) -> Result<(), String> {
     validate_key(key)?;
     run_adb(&["-s", serial, "shell", "input", "keyevent", key], COMMAND_TIMEOUT, MAX_COMMAND_OUTPUT)?;
     Ok(())
+}
+
+/// Launch an installed app's LAUNCHER activity. The package must be a dotted Java-style name.
+pub fn launch_app(serial: &str, package: &str) -> Result<(), String> {
+    validate_serial(serial)?;
+    validate_package(package)?;
+    let output = run_adb(
+        &["-s", serial, "shell", "monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"],
+        COMMAND_TIMEOUT,
+        MAX_COMMAND_OUTPUT,
+    )?;
+    if launch_failed(&output) {
+        return Err("App could not be launched; check that it is installed".into());
+    }
+    Ok(())
+}
+
+/// Return the package owning the focused window, or `None` when nothing has focus.
+pub fn foreground_package(serial: &str) -> Result<Option<String>, String> {
+    validate_serial(serial)?;
+    let output = run_adb(&["-s", serial, "shell", "dumpsys", "window"], COMMAND_TIMEOUT, MAX_LIST)?;
+    Ok(parse_foreground(&output))
+}
+
+fn validate_package(package: &str) -> Result<(), String> {
+    let valid = package.len() <= MAX_PACKAGE
+        && package.contains('.')
+        && package.split('.').all(|segment| {
+            segment.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+                && segment.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        });
+    if valid { Ok(()) } else { Err("Invalid package name".into()) }
+}
+
+// `monkey` exits successfully even when no launcher activity exists; its output says so.
+fn launch_failed(output: &[u8]) -> bool {
+    let lower = String::from_utf8_lossy(output).to_ascii_lowercase();
+    lower.contains("no activities found") || lower.contains("error")
+}
+
+// Parses the `mCurrentFocus=Window{<hash> u0 <package>/<activity>}` lines. There is one per display,
+// and extra displays (such as the one scrcpy mirrors into) report `null`, possibly first.
+fn parse_foreground(output: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(output);
+    text.lines().filter_map(|line| line.trim().strip_prefix("mCurrentFocus=")).find_map(focused_package)
+}
+
+fn focused_package(line: &str) -> Option<String> {
+    let inner = line.split_once('{')?.1.strip_suffix('}')?;
+    let component = inner.split_whitespace().last()?;
+    let (package, _activity) = component.split_once('/')?;
+    validate_package(package).ok()?;
+    Some(package.to_owned())
+}
+
+/// Reject serials that could be read as an option or shell syntax, for callers that start their own tools.
+pub fn check_serial(serial: &str) -> Result<(), String> {
+    validate_serial(serial)
 }
 
 fn validate_serial(serial: &str) -> Result<(), String> {
@@ -335,6 +394,51 @@ mod tests {
         for invalid in ["back", "KEYCODE_BACK", "BACK;id", "4", ""] { assert!(validate_key(invalid).is_err()); }
         assert!(validate_coordinates(&[0, i32::MAX as u32]).is_ok());
         assert!(validate_coordinates(&[u32::MAX]).is_err());
+    }
+
+    #[test]
+    fn package_names_must_be_dotted_java_identifiers() {
+        for valid in ["com.samsung.android.oneconnect", "com.example.app_1"] { assert!(validate_package(valid).is_ok()); }
+        for invalid in ["", "oneconnect", "com..app", "com.1app", "com.app;id", "com.app/.Main", "com.app.", "com.a b"] {
+            assert!(validate_package(invalid).is_err(), "{invalid} should be rejected");
+        }
+    }
+
+    #[test]
+    fn foreground_is_read_from_focused_window_line() {
+        let dump = b"  mGlobal\n  mCurrentFocus=Window{56f88ea u0 com.samsung.android.oneconnect/com.samsung.android.oneconnect.featureui.account.SCAccountActivity}\n  mFocusedApp=ActivityRecord{1 u0 x}\n";
+        assert_eq!(parse_foreground(dump).as_deref(), Some("com.samsung.android.oneconnect"));
+        assert_eq!(parse_foreground(b"mCurrentFocus=null\n"), None);
+        let two_displays = b"Display: mDisplayId=5\n  mCurrentFocus=null\nDisplay: mDisplayId=0\n  mCurrentFocus=Window{1 u0 com.example.app/.Main}\n";
+        assert_eq!(parse_foreground(two_displays).as_deref(), Some("com.example.app"));
+        assert_eq!(parse_foreground(b"mCurrentFocus=Window{1 u0 Toast}\n"), None);
+        assert_eq!(parse_foreground(b"no focus line"), None);
+    }
+
+    #[test]
+    fn monkey_reports_missing_launcher_in_successful_output() {
+        assert!(!launch_failed(b"Events injected: 1\n"));
+        assert!(launch_failed(b"** No activities found to run, monkey aborted.\n"));
+        assert!(launch_failed(b"Error: something\n"));
+    }
+
+    // Needs a real device with SmartThings:
+    // ANDROID_SERIAL=emulator-5554 cargo test -p android-tools -- --ignored
+    #[test]
+    #[ignore = "requires a connected Android device"]
+    fn device_opens_smartthings() {
+        let serial = std::env::var("ANDROID_SERIAL").expect("set ANDROID_SERIAL");
+        let package = "com.samsung.android.oneconnect";
+        key_event(&serial, "HOME").unwrap();
+        thread::sleep(Duration::from_secs(2));
+        assert_ne!(foreground_package(&serial).unwrap().as_deref(), Some(package));
+        launch_app(&serial, package).unwrap();
+        let start = Instant::now();
+        while foreground_package(&serial).unwrap().as_deref() != Some(package) {
+            assert!(start.elapsed() < Duration::from_secs(15), "SmartThings did not reach the foreground");
+            thread::sleep(Duration::from_millis(500));
+        }
+        assert!(launch_app(&serial, "com.example.not.installed").is_err());
     }
 
     #[test]

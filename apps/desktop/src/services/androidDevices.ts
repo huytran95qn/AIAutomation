@@ -1,5 +1,5 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { AnalyzeScreenInput, Device, DraftRuleInput, PlanGoalInput, ScreenDecision, TaskPlan, TestRule } from '../types/android';
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
+import type { AnalyzeScreenInput, Device, DraftRuleInput, MirrorBounds, PlanGoalInput, ScreenDecision, TaskPlan, TestRule } from '../types/android';
 
 export function isAndroidDevicesAvailable(): boolean {
   return isTauri();
@@ -34,6 +34,29 @@ export function inputDeviceText(serial: string, text: string): Promise<void> {
 
 export function sendDeviceKey(serial: string, key: string): Promise<void> {
   return invoke<void>('send_device_key', { serial, key });
+}
+
+export function launchApp(serial: string, packageName: string): Promise<void> {
+  return invoke<void>('launch_app', { serial, package: packageName });
+}
+
+export function foregroundPackage(serial: string): Promise<string | null> {
+  return invoke<string | null>('foreground_package', { serial });
+}
+
+/** `onEvent(null)`: đã hiện lên; một chuỗi là lý do dừng. */
+export function startMirror(serial: string, id: number, bounds: MirrorBounds, onEvent: (error: string | null) => void): Promise<void> {
+  const events = new Channel<string | null>();
+  events.onmessage = onEvent;
+  return invoke<void>('start_mirror', { serial, id, bounds, events });
+}
+
+export function resizeMirror(id: number, bounds: MirrorBounds): Promise<void> {
+  return invoke<void>('resize_mirror', { id, bounds });
+}
+
+export function stopMirror(id: number): Promise<void> {
+  return invoke<void>('stop_mirror', { id });
 }
 
 export function analyzeScreen(input: AnalyzeScreenInput): Promise<ScreenDecision> {

@@ -147,10 +147,22 @@
           "markdownDescription": "Enables the find_test_rule command without any pre-configured scope."
         },
         {
+          "description": "Enables the foreground_package command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-foreground-package",
+          "markdownDescription": "Enables the foreground_package command without any pre-configured scope."
+        },
+        {
           "description": "Enables the input_device_text command without any pre-configured scope.",
           "type": "string",
           "const": "allow-input-device-text",
           "markdownDescription": "Enables the input_device_text command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the launch_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-launch-app",
+          "markdownDescription": "Enables the launch_app command without any pre-configured scope."
         },
         {
           "description": "Enables the list_devices command without any pre-configured scope.",
@@ -165,6 +177,12 @@
           "markdownDescription": "Enables the plan_goal command without any pre-configured scope."
         },
         {
+          "description": "Enables the resize_mirror command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-resize-mirror",
+          "markdownDescription": "Enables the resize_mirror command without any pre-configured scope."
+        },
+        {
           "description": "Enables the save_test_rule command without any pre-configured scope.",
           "type": "string",
           "const": "allow-save-test-rule",
@@ -175,6 +193,18 @@
           "type": "string",
           "const": "allow-send-device-key",
           "markdownDescription": "Enables the send_device_key command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the start_mirror command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-start-mirror",
+          "markdownDescription": "Enables the start_mirror command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the stop_mirror command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-stop-mirror",
+          "markdownDescription": "Enables the stop_mirror command without any pre-configured scope."
         },
         {
           "description": "Enables the swipe_device command without any pre-configured scope.",
@@ -213,10 +243,22 @@
           "markdownDescription": "Denies the find_test_rule command without any pre-configured scope."
         },
         {
+          "description": "Denies the foreground_package command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-foreground-package",
+          "markdownDescription": "Denies the foreground_package command without any pre-configured scope."
+        },
+        {
           "description": "Denies the input_device_text command without any pre-configured scope.",
           "type": "string",
           "const": "deny-input-device-text",
           "markdownDescription": "Denies the input_device_text command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the launch_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-launch-app",
+          "markdownDescription": "Denies the launch_app command without any pre-configured scope."
         },
         {
           "description": "Denies the list_devices command without any pre-configured scope.",
@@ -231,6 +273,12 @@
           "markdownDescription": "Denies the plan_goal command without any pre-configured scope."
         },
         {
+          "description": "Denies the resize_mirror command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-resize-mirror",
+          "markdownDescription": "Denies the resize_mirror command without any pre-configured scope."
+        },
+        {
           "description": "Denies the save_test_rule command without any pre-configured scope.",
           "type": "string",
           "const": "deny-save-test-rule",
@@ -241,6 +289,18 @@
           "type": "string",
           "const": "deny-send-device-key",
           "markdownDescription": "Denies the send_device_key command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the start_mirror command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-start-mirror",
+          "markdownDescription": "Denies the start_mirror command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the stop_mirror command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-stop-mirror",
+          "markdownDescription": "Denies the stop_mirror command without any pre-configured scope."
         },
         {
           "description": "Denies the swipe_device command without any pre-configured scope.",

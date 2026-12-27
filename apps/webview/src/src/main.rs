@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod embed;
 mod rules;
 
 use android_tools::Device;
@@ -173,6 +174,47 @@ async fn send_device_key(serial: String, key: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || android_tools::key_event(&serial, &key))
         .await
         .map_err(|_| "Key event worker failed".to_owned())?
+}
+
+#[tauri::command]
+async fn launch_app(serial: String, package: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || android_tools::launch_app(&serial, &package))
+        .await
+        .map_err(|_| "App launch worker failed".to_owned())?
+}
+
+#[tauri::command]
+async fn foreground_package(serial: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || android_tools::foreground_package(&serial))
+        .await
+        .map_err(|_| "Foreground check worker failed".to_owned())?
+}
+
+// Synchronous on purpose: start, resize and stop then run in the order the page sent them.
+#[tauri::command]
+fn start_mirror(
+    window: tauri::WebviewWindow,
+    mirror: tauri::State<'_, embed::Mirror>,
+    serial: String,
+    id: u64,
+    bounds: embed::Bounds,
+    events: embed::Events,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    let parent = window.hwnd().map_err(|_| "Unable to access the app window")?.0 as isize;
+    #[cfg(not(windows))]
+    let parent = { let _ = window; 0 };
+    mirror.start(parent, serial, id, bounds, events)
+}
+
+#[tauri::command]
+fn resize_mirror(mirror: tauri::State<'_, embed::Mirror>, id: u64, bounds: embed::Bounds) {
+    mirror.resize(id, bounds);
+}
+
+#[tauri::command]
+fn stop_mirror(mirror: tauri::State<'_, embed::Mirror>, id: u64) {
+    mirror.stop(id);
 }
 
 #[tauri::command]
@@ -670,6 +712,7 @@ fn png_data_uri(png: &[u8]) -> String {
 
 fn main() {
     tauri::Builder::default()
+        .manage(embed::Mirror::default())
         .invoke_handler(tauri::generate_handler![
             list_devices,
             capture_screen,
@@ -681,6 +724,11 @@ fn main() {
             swipe_device,
             input_device_text,
             send_device_key,
+            launch_app,
+            foreground_package,
+            start_mirror,
+            resize_mirror,
+            stop_mirror,
             analyze_screen
         ])
         .run(tauri::generate_context!())

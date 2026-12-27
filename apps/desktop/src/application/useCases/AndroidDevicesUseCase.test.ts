@@ -18,6 +18,11 @@ function mockRepository(): AndroidDeviceRepository {
           findTestRule: vi.fn(async () => null),
           draftTestRule: vi.fn(async () => ''),
           saveTestRule: vi.fn(),
+    launchApp: vi.fn(async () => {}),
+    foregroundPackage: vi.fn(async () => null),
+    startMirror: vi.fn(async () => {}),
+    resizeMirror: vi.fn(async () => {}),
+    stopMirror: vi.fn(async () => {}),
     performAction: vi.fn(async () => {}),
   };
 }

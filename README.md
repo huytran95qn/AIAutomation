@@ -42,6 +42,29 @@ Mỗi lượt phân tích ghi ảnh PNG vào thư mục tạm `orbit-conversatio
 
 Để tạo bản release chạy `pnpm build:desktop`; shell sẽ tự build frontend trước. Bản release không tự cập nhật và trên Windows cần đóng ứng dụng trước khi ghi đè tệp đang chạy. Cấu hình hiện chưa đóng gói installer. Kiểm thử Rust với `cargo test --workspace`.
 
+## Thiết kế test (kịch bản YAML)
+
+Mục **Thiết kế test** chạy kịch bản YAML trực tiếp trên thiết bị đã chọn, không dùng AI:
+
+```yaml
+name: Open SmartThings
+device: emulator-5554   # tùy chọn; nếu có phải trùng thiết bị đang chọn
+steps:
+  - key: HOME
+  - launch: com.samsung.android.oneconnect
+  - waitForForeground:
+      package: com.samsung.android.oneconnect
+      timeoutMs: 15000    # mặc định 15000, tối đa 60000
+```
+
+Hỗ trợ ba bước: `key`, `launch`, `waitForForeground`. Kịch bản đạt khi mọi bước đạt; bước lỗi đầu tiên sẽ dừng lượt chạy. Kịch bản hiện chỉ sửa trong bộ nhớ, chưa lưu ra file.
+
+Kiểm thử lệnh ADB trên thiết bị thật (cần SmartThings): `ANDROID_SERIAL=emulator-5554 cargo test -p android-tools -- --ignored`.
+
+### Xem màn hình trực tiếp
+
+Khung thiết bị nhúng cửa sổ [scrcpy](https://github.com/Genymobile/scrcpy) vào cửa sổ app (chỉ Windows; cần `scrcpy` và `adb` trong PATH). Khung chỉ để xem, không điều khiển thiết bị. Vì đây là cửa sổ Win32 nằm đè lên giao diện, phần HTML không thể hiển thị đè lên nó.
+
 ## Giới hạn
 
 Conversation dùng tài khoản đăng nhập của Claude CLI và chỉ nhận JSON action có cấu trúc hợp lệ. AI không được cấp action khác ngoài tap, swipe, nhập văn bản ASCII an toàn hoặc phím Android được allowlist. Ảnh được cung cấp cho Claude qua CLI và cần tuân theo chính sách dữ liệu của tài khoản/provider.

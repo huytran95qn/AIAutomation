@@ -5,10 +5,11 @@ import { TranslationKey } from '../configs/TranslationKey';
 import { useAppTranslation } from '../configs/useAppTranslation';
 import { SidebarSlotContext } from './sidebarSlot';
 
-export type View = 'assistant';
+export type View = 'assistant' | 'studio';
 
 const navigation: { label: TranslationKey; icon: IconName; view?: View }[] = [
   { label: TranslationKey.NavAssistant, icon: 'chat', view: 'assistant' },
+  { label: TranslationKey.NavStudio, icon: 'phone', view: 'studio' },
   { label: TranslationKey.NavTestSuites, icon: 'grid' },
   { label: TranslationKey.NavReports, icon: 'file' },
   { label: TranslationKey.NavSettings, icon: 'settings' },

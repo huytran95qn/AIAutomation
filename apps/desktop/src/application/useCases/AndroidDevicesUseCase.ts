@@ -1,6 +1,6 @@
 import { AndroidDeviceRepository } from '../../infrastructure/repositories/AndroidDeviceRepository';
 import { Inject, Injectable } from '../../shared/Decorators';
-import type { AnalyzeScreenInput, Device, DeviceAction, DraftRuleInput, PlanGoalInput, ScreenDecision, TaskPlan, TestRule } from '../../types/android';
+import type { AnalyzeScreenInput, Device, DeviceAction, DraftRuleInput, MirrorBounds, PlanGoalInput, ScreenDecision, TaskPlan, TestRule } from '../../types/android';
 
 @Injectable()
 export class AndroidDevicesUseCase {
@@ -42,6 +42,26 @@ export class AndroidDevicesUseCase {
 
   saveTestRule(markdown: string): Promise<TestRule> {
     return this.repository.saveTestRule(markdown);
+  }
+
+  launchApp(serial: string, packageName: string): Promise<void> {
+    return this.repository.launchApp(serial, packageName);
+  }
+
+  foregroundPackage(serial: string): Promise<string | null> {
+    return this.repository.foregroundPackage(serial);
+  }
+
+  startMirror(serial: string, id: number, bounds: MirrorBounds, onEvent: (error: string | null) => void): Promise<void> {
+    return this.repository.startMirror(serial, id, bounds, onEvent);
+  }
+
+  resizeMirror(id: number, bounds: MirrorBounds): Promise<void> {
+    return this.repository.resizeMirror(id, bounds);
+  }
+
+  stopMirror(id: number): Promise<void> {
+    return this.repository.stopMirror(id);
   }
 
   performAction(serial: string, action: DeviceAction): Promise<void> {
