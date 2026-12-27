@@ -3,10 +3,8 @@ import {
   captureScreen,
   draftTestRule,
   findTestRule,
-  foregroundPackage,
   inputDeviceText,
   isAndroidDevicesAvailable,
-  launchApp,
   listDevices,
   planGoal,
   saveTestRule,
@@ -52,14 +50,6 @@ export class AndroidDeviceRepository {
 
   saveTestRule(markdown: string): Promise<TestRule> {
     return saveTestRule(markdown);
-  }
-
-  launchApp(serial: string, packageName: string): Promise<void> {
-    return launchApp(serial, packageName);
-  }
-
-  foregroundPackage(serial: string): Promise<string | null> {
-    return foregroundPackage(serial);
   }
 
   startMirror(serial: string, id: number, bounds: MirrorBounds, onEvent: (error: string | null) => void): Promise<void> {

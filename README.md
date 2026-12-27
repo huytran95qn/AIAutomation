@@ -1,86 +1,73 @@
 # Orbit Android Testing
 
-Ứng dụng desktop theo dõi các thiết bị Android được kết nối qua ADB.
+A desktop app for monitoring and testing Android devices connected through ADB.
 
-## Kiến trúc
+## Architecture
 
-- `apps/desktop`: giao diện React + TypeScript + Vite + Tailwind CSS và phần client gọi Tauri IPC; có thể chạy Vite độc lập để phát triển giao diện.
-- `apps/webview`: ứng dụng Tauri/WebView độc lập, cung cấp cửa sổ desktop, các lệnh ADB được giới hạn quyền và cầu nối tới backend. Shell tải giao diện từ `apps/desktop`.
-- `apps/backend`: backend NestJS gọi Claude CLI (phân tích màn hình, soạn rule, lập plan) và quản lý test rule. Web view chọn method, Rust chỉ chuyển tiếp.
-- `crates/android-tools`: thư viện Rust liệt kê thiết bị, chụp màn hình và gửi thao tác tap/swipe/text/key qua ADB; các thao tác được desktop gọi trên worker thread.
+- `apps/desktop`: the React + TypeScript + Vite + Tailwind CSS interface and the client that calls Tauri IPC. Vite can run on its own for UI development.
+- `apps/webview`: a standalone Tauri/WebView app that provides the desktop window, permission-restricted ADB commands and the bridge to the backend. The shell loads its UI from `apps/desktop`.
+- `apps/backend`: a NestJS backend that calls the Claude CLI (screen analysis, rule drafting, planning) and manages test rules. The web view picks the method; Rust only forwards it.
+- `crates/android-tools`: a Rust library that lists devices, captures screenshots and sends tap/swipe/text/key input over ADB. The desktop app calls these on worker threads.
 
-### Cấu trúc React
+### React structure
 
-Frontend được tổ chức theo trách nhiệm, dựa trên bài viết [React Project Structure 2024](https://www.tiepphan.com/practical-react-project-structure-2024/):
+The frontend is organised by responsibility, based on the article [React Project Structure 2024](https://www.tiepphan.com/practical-react-project-structure-2024/):
 
-- `src/pages`: giao diện trợ lý và thiết bị.
-- `src/layouts`: bố cục và điều hướng chung.
-- `src/components`: các thành phần dùng chung.
-- `src/hooks`: trạng thái và điều phối thao tác React.
-- `src/services`: giao tiếp Tauri IPC; không chứa giao diện.
-- `src/application`: các class use case xử lý nghiệp vụ.
-- `src/infrastructure`: repository hiện thực, kết nối use case với Tauri.
-- `src/shared`: DI container và decorator dùng chung.
-- `src/types`: kiểu dữ liệu dùng chung.
-- `src/configs`: cấu hình và bản dịch i18n.
-- `src/styles`: chỉ thị Tailwind và style toàn cục.
+- `src/pages`: the assistant and device views.
+- `src/layouts`: the shared layout and navigation.
+- `src/components`: shared components.
+- `src/hooks`: React state and action orchestration.
+- `src/services`: Tauri IPC communication; no UI.
+- `src/application`: use case classes holding business logic.
+- `src/infrastructure`: repository implementations that connect use cases to Tauri.
+- `src/shared`: the DI container and shared decorators.
+- `src/types`: shared types.
+- `src/configs`: configuration and i18n translations.
+- `src/styles`: Tailwind directives and global styles.
 
-Chỉ tạo thêm các thư mục như `assets`, `contexts` hoặc `states` khi thực sự cần. `App` điều phối view; monitor tiếp tục được giữ mounted khi chuyển view để không mất lựa chọn thiết bị.
+Add folders such as `assets`, `contexts` or `states` only when they are really needed.
 
-DI sử dụng TSyringe: use case được đánh dấu `@Injectable()` và khai báo dependency bằng `@Inject(RepositoryClass)`. Trong hook React, `useRefInstance(UseCaseClass)` tạo instance theo vòng đời component; các use case mặc định là transient, không chia sẻ trạng thái toàn cục. React vẫn quản lý trạng thái hiển thị và lifecycle; use case xử lý nghiệp vụ, repository xử lý truy cập dữ liệu. Trong React Strict Mode ở môi trường phát triển, việc render thử có thể tạo thêm instance bị loại bỏ, vì vậy constructor không nên thực hiện side effect.
+Dependency injection uses TSyringe: use cases are marked `@Injectable()` and declare dependencies with `@Inject(RepositoryClass)`. In React hooks, `useRefInstance(UseCaseClass)` creates an instance that lives as long as the component. Use cases are transient by default and share no global state. React still manages view state and lifecycle, use cases handle business logic, and repositories handle data access. React Strict Mode in development may render twice and create extra instances that are discarded, so constructors should have no side effects.
 
 ## Backend
 
-Rust chạy `node apps/backend/dist/main.js` ở lần gọi đầu tiên và trao đổi qua stdin/stdout, mỗi dòng một JSON: request `{ id, method, params }`, response `{ id, ok, result | error }`. Không mở cổng mạng. Log của backend ghi ra stderr.
+Rust runs `node apps/backend/dist/main.js` on the first call and talks to it over stdin/stdout, one JSON object per line: request `{ id, method, params }`, response `{ id, ok, result | error }`. No network port is opened. Backend logs go to stderr.
 
-| Method | Việc làm |
+| Method | Purpose |
 | --- | --- |
-| `ai.analyzeScreen` | Chọn action tiếp theo từ ảnh màn hình |
-| `ai.draftTestRule` | Soạn nháp rule |
-| `ai.planGoal` | Chuyển rule và prompt thành plan |
-| `rules.find` / `rules.save` | Tìm và lưu test rule |
+| `ai.analyzeScreen` | Choose the next action from a screenshot |
+| `ai.draftTestRule` | Draft a rule |
+| `ai.planGoal` | Turn a rule and a prompt into a plan |
+| `rules.find` / `rules.save` | Find and save test rules |
 
-Lệnh `pnpm dev:desktop` và `pnpm build:desktop` tự build backend. Khi đang chạy dev, sửa backend thì chạy `pnpm --filter @orbit/backend build` rồi khởi động lại app. Máy chạy app cần có `node` trong PATH; dùng `ORBIT_BACKEND_ENTRY` nếu `main.js` nằm ở chỗ khác.
+`pnpm dev:desktop` and `pnpm build:desktop` build the backend automatically. If you change the backend while dev is running, run `pnpm --filter @orbit/backend build` and restart the app. The machine running the app needs `node` on PATH; set `ORBIT_BACKEND_ENTRY` if `main.js` is somewhere else.
 
-## Desktop Tauri và Android monitor
+## Tauri desktop app and Android monitor
 
-Windows cần Node.js, pnpm, Rust/Cargo, công cụ build C++ MSVC, WebView2 và Android SDK Platform Tools (`adb` trong PATH). Chạy `pnpm install` tại thư mục gốc, bật USB debugging và chấp nhận cấp quyền trên thiết bị, hoặc chạy Android emulator.
+On Windows you need Node.js, pnpm, Rust/Cargo, the MSVC C++ build tools, WebView2 and Android SDK Platform Tools (`adb` on PATH). Run `pnpm install` in the repository root, then either enable USB debugging and accept the authorisation prompt on your device, or start an Android emulator.
 
-1. Tại thư mục gốc, chạy `pnpm dev:desktop`. Lệnh này tự khởi động Vite và cửa sổ Tauri; không cần chạy `pnpm dev` ở terminal khác. Nếu cổng 1420 đang được dùng, hãy dừng Vite cũ trước.
-2. Sửa mã React/Tailwind: giao diện cập nhật tự động qua Vite. Thay đổi Rust sẽ kích hoạt build lại và khởi động lại ứng dụng; trạng thái trong bộ nhớ có thể bị mất.
-3. Mở mục **Thiết bị**, làm mới danh sách, chọn thiết bị sẵn sàng và chụp màn hình. Các ảnh được chụp đồng thời theo yêu cầu, không phải video trực tiếp.
-4. Đăng nhập `claude` CLI trên máy, mở **Trợ lý kiểm thử**, nhập alias model (ví dụ `sonnet`) và chọn thiết bị.
-5. Nhập mục tiêu, ví dụ `Mở ứng dụng SmartThings`, rồi gửi. Conversation lặp tối đa 15 bước: chụp màn hình, gửi ảnh và lịch sử hành động cho AI, thực hiện một action, đợi màn hình ổn định, rồi lặp lại. Khi AI nhận thấy màn hình đang chuyển trạng thái, nó có thể không hành động và yêu cầu chụp khung hình tiếp theo. Conversation chỉ hoàn thành khi AI xác nhận mục tiêu từ ảnh.
+1. In the repository root, run `pnpm dev:desktop`. This starts Vite and the Tauri window, so there is no need to run `pnpm dev` in another terminal. If port 1420 is in use, stop the old Vite process first.
+2. When you edit React/Tailwind code, the UI updates automatically through Vite. Rust changes trigger a rebuild and restart the app, which may lose in-memory state.
+3. In the **Android devices** panel, refresh the list, select ready devices and capture their screens. Screenshots are taken together on demand; this is not live video.
+4. Sign in to the `claude` CLI, open **Testing assistant** and pick a model alias (for example `sonnet`).
+5. Enter a goal that `@`-mentions a ready device, for example `Open the SmartThings app @emulator-5554`, send it, review the plan and click **Run test**. Each task loops for at most 15 steps: capture the screen, send the image and action history to the AI, perform one action, wait for the screen to settle, and repeat. If the AI sees that the screen is still changing, it may take no action and ask for another capture. A task completes only when the AI confirms the goal from a screenshot.
 
-Mỗi lượt phân tích ghi ảnh PNG vào thư mục tạm `orbit-conversation`, gọi `claude -p` với chỉ tool `Read`, rồi xóa file. Conversation không lưu session CLI và không lưu API key. Có thể dừng vòng lặp bất kỳ lúc nào; action đang chạy sẽ hoàn tất nhưng không bắt đầu action mới sau đó.
+Each analysis writes a PNG to the temporary `orbit-conversation` folder, calls `claude -p` with only the `Read` tool, then deletes the file. The app stores no CLI session and no API key. You can stop the loop at any time; an action already in progress finishes, but no new one starts.
 
-Để tạo bản release chạy `pnpm build:desktop`; shell sẽ tự build frontend trước. Bản release không tự cập nhật và trên Windows cần đóng ứng dụng trước khi ghi đè tệp đang chạy. Cấu hình hiện chưa đóng gói installer. Kiểm thử Rust với `cargo test --workspace`.
+To create a release build, run `pnpm build:desktop`; the shell builds the frontend first. Release builds do not update themselves, and on Windows you must close the app before overwriting a running file. No installer is packaged yet. Run the Rust tests with `cargo test --workspace`.
 
-## Thiết kế test (kịch bản YAML)
+## Following a run
 
-Mục **Thiết kế test** chạy kịch bản YAML trực tiếp trên thiết bị đã chọn, không dùng AI:
+After you click **Run test**, a popup shows the device screen on the left and the AI's steps on the right. Closing the popup does not stop the test; click the status bar in the chat to open it again.
 
-```yaml
-name: Open SmartThings
-device: emulator-5554   # tùy chọn; nếu có phải trùng thiết bị đang chọn
-steps:
-  - key: HOME
-  - launch: com.samsung.android.oneconnect
-  - waitForForeground:
-      package: com.samsung.android.oneconnect
-      timeoutMs: 15000    # mặc định 15000, tối đa 60000
-```
+To test the ADB commands on a real device (requires SmartThings): `ANDROID_SERIAL=emulator-5554 cargo test -p android-tools -- --ignored`.
 
-Hỗ trợ ba bước: `key`, `launch`, `waitForForeground`. Kịch bản đạt khi mọi bước đạt; bước lỗi đầu tiên sẽ dừng lượt chạy. Kịch bản hiện chỉ sửa trong bộ nhớ, chưa lưu ra file.
+### Live screen
 
-Kiểm thử lệnh ADB trên thiết bị thật (cần SmartThings): `ANDROID_SERIAL=emulator-5554 cargo test -p android-tools -- --ignored`.
+The device frame in the popup embeds a [scrcpy](https://github.com/Genymobile/scrcpy) window inside the app window (Windows only; `scrcpy` and `adb` must be on PATH). It is view-only and does not control the device. Because it is a Win32 window layered on top of the UI, HTML cannot be drawn over it.
 
-### Xem màn hình trực tiếp
+## Limits
 
-Khung thiết bị nhúng cửa sổ [scrcpy](https://github.com/Genymobile/scrcpy) vào cửa sổ app (chỉ Windows; cần `scrcpy` và `adb` trong PATH). Khung chỉ để xem, không điều khiển thiết bị. Vì đây là cửa sổ Win32 nằm đè lên giao diện, phần HTML không thể hiển thị đè lên nó.
+The app uses the Claude CLI's signed-in account and accepts only valid structured JSON actions. The AI cannot perform anything other than tap, swipe, safe ASCII text input or allowlisted Android keys. Screenshots are sent to Claude through the CLI and are subject to your account's or provider's data policy.
 
-## Giới hạn
-
-Conversation dùng tài khoản đăng nhập của Claude CLI và chỉ nhận JSON action có cấu trúc hợp lệ. AI không được cấp action khác ngoài tap, swipe, nhập văn bản ASCII an toàn hoặc phím Android được allowlist. Ảnh được cung cấp cho Claude qua CLI và cần tuân theo chính sách dữ liệu của tài khoản/provider.
-
-Rule trong [test-rules/](test-rules/README.md) chỉ được áp dụng khi prompt ghi `rule:<id>`; không ghi thì plan được lập thẳng từ yêu cầu. `ai.planGoal` chuyển prompt (và rule nếu có) thành DAG; khi có rule, code từ chối plan bỏ bước, thêm bước hoặc sai thiết bị, và bắt mỗi bước đợi bước trước hoàn thành. Bạn duyệt plan rồi mới chạy trên thiết bị. Các bước `Dọn dẹp` vẫn chạy khi bước chính thất bại (không chạy khi bạn bấm Dừng). Khi một giá trị chỉ biết được từ màn hình, task ghi nhận nó bằng `captureAs` và các task sau dùng `{{captured.tên}}`, hoặc `{{changed.tên}}` cho một giá trị văn bản mới để nhập vào. Với giá trị chọn từ danh sách (ví dụ cycle), task đổi ghi nhận lựa chọn thực tế bằng `captureAs: tên_selected`; app không chấp nhận nếu nó vẫn trùng `{{captured.tên}}`.
+A rule in [test-rules/](test-rules/README.md) applies only when the prompt contains `rule:<id>`; otherwise the plan is built directly from the request. `ai.planGoal` turns the prompt (and the rule, if any) into a DAG. With a rule, the code rejects plans that skip steps, add steps or use the wrong devices, and makes each step wait for the previous one. You approve the plan before it runs on a device. `Cleanup` steps still run when a main step fails (but not when you press Stop). When a value is only known from the screen, a task records it with `captureAs` and later tasks use `{{captured.name}}`, or `{{changed.name}}` for a new text value to type in. For a value picked from a list (such as a cycle), the changing task records the actual choice with `captureAs: name_selected`; the app rejects it if it still matches `{{captured.name}}`.

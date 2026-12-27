@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, type KeyboardEvent, useContext, useMemo, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type KeyboardEvent, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SidebarSlotContext } from '../../layouts/sidebarSlot';
 import { TranslationKey } from '../../configs/TranslationKey';
@@ -12,6 +12,7 @@ import {
 import AndroidMonitor from '../devices/AndroidMonitor';
 import RuleReview from './RuleReview';
 import RunHistory from './RunHistory';
+import RunDialog from './RunDialog';
 import { friendlyDeviceName } from '../../shared/deviceDisplay';
 import { mentionedDeviceSerials } from '../../hooks/useConversation';
 
@@ -25,55 +26,11 @@ function resultParagraphs(text: string): string[] {
 export default function AssistantPage() {
   const { t } = useAppTranslation();
   const [prompt, setPrompt] = useState("");
-  const [selectedStep, setSelectedStep] = useState<string | null>(null);
+  const [runDialogOpen, setRunDialogOpen] = useState(false);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const conversation = useConversation();
   const sidebarSlot = useContext(SidebarSlotContext);
-  const processSteps = useMemo(() => {
-    const grouped = new Map<string, typeof conversation.logs>();
-    for (const log of conversation.logs) {
-      const key = `${log.deviceSerial}:${log.taskId}:${log.step}`;
-      const logs = grouped.get(key) ?? [];
-      logs.push(log);
-      grouped.set(key, logs);
-    }
-    return [...grouped.entries()].map(([key, logs]) => {
-      const step = logs[0].step;
-      const action = logs.find(log => log.type === 'action');
-      const analysis = [...logs].reverse().find(log => log.type === 'analysis');
-      const success = logs.find(log => log.type === 'success');
-      const error = [...logs].reverse().find(log => log.status === 'error');
-      const screenshot = [...logs].reverse().find(log => log.screenshot)?.screenshot;
-      return {
-        step,
-        key,
-        deviceSerial: logs[0].deviceSerial,
-        taskId: logs[0].taskId,
-        taskTitle: conversation.taskPlan?.tasks.find(task => task.id === logs[0].taskId)?.title
-          ?? logs[0].title,
-        title: success?.detail ?? analysis?.detail ?? action?.detail ?? error?.detail ?? logs[0].title,
-        action: action?.action,
-        actionLabel: action?.title,
-        detail: analysis?.detail ?? action?.detail ?? error?.detail ?? logs[0].detail,
-        screenshot,
-        status: error?.status ?? (logs.some(log => log.status === 'running') ? 'running' : 'success'),
-        timestamp: logs[logs.length - 1].timestamp,
-      };
-    });
-  }, [conversation.logs, conversation.taskPlan]);
-  const selectedProcessStep = selectedStep === null
-    ? null
-    : processSteps.find(step => step.key === selectedStep) ?? null;
-  const deviceProcesses = useMemo(() => {
-    const grouped = new Map<string, typeof processSteps>();
-    for (const step of processSteps) {
-      const steps = grouped.get(step.deviceSerial) ?? [];
-      steps.push(step);
-      grouped.set(step.deviceSerial, steps);
-    }
-    return [...grouped.entries()];
-  }, [processSteps]);
   const isRunning = conversation.status === 'running';
   const sessionGoal = conversation.messages.find(message => message.role === 'user')?.text ?? '';
   const readyDevices = conversation.devices.filter(device => device.state === 'device');
@@ -90,6 +47,12 @@ export default function AssistantPage() {
             ? t(TranslationKey.AssistantCancelled)
             : t(TranslationKey.AssistantReady);
   const attention = conversation.status === 'error' || conversation.status === 'cancelled' || Boolean(conversation.error);
+
+  const checkedSteps = new Set(
+    conversation.logs.filter(log => log.deviceSerial).map(log => `${log.deviceSerial}:${log.taskId}:${log.step}`),
+  ).size;
+  const runTitle = conversation.taskPlan?.title ?? sessionGoal;
+  const hasRun = conversation.logs.length > 0 || (isRunning && conversation.currentStep > 0 && Boolean(conversation.taskPlan));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -294,83 +257,36 @@ export default function AssistantPage() {
                   </details>
                 </div>
                 )}
-                {conversation.logs.length > 0 && (
+                {hasRun && (
                 <div className="flex gap-2.5">
                   <div className="grid h-[29px] w-[29px] shrink-0 place-items-center rounded-[9px] bg-[#7769ee] text-white">
                     <Icon name="spark" className="h-4 w-4" />
                   </div>
-                  <details open className="group max-w-[86%] flex-1 rounded-[3px_11px_11px_11px] border border-[#e5e3fb] bg-[#faf9ff]">
-                    <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-3 [&::-webkit-details-marker]:hidden">
-                      <span className="text-sm text-[#786be0] transition group-open:rotate-90" aria-hidden="true">›</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-[11px] font-bold text-[#4f5670]">
-                            {conversation.taskPlan?.title ?? sessionGoal}
-                          </p>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[8px] font-bold ${
-                            isRunning ? 'animate-pulse bg-amber-50 text-amber-700' : conversation.status === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
-                          }`}>
-                            {statusText}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-[9px] text-[#9ba1b4]">
-                          {conversation.model} · {processSteps.length} {t(TranslationKey.AssistantLogs)}
-                        </p>
-                      </div>
-                    </summary>
-                    <div className="space-y-1.5 border-t border-[#ece9fb] bg-white/70 p-2">
-                      {deviceProcesses.map(([serial, steps]) => (
-                        <details key={serial} open className="group/device rounded-lg border border-slate-200 bg-slate-50/70">
-                          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
-                            <span className="text-[13px] text-slate-400 transition group-open/device:rotate-90" aria-hidden="true">›</span>
-                            <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-slate-700">
-                              {serial}
-                            </span>
-                            <span className="max-w-32 truncate text-[9px] text-slate-400">
-                              {friendlyDeviceName(readyDevices.find(device => device.serial === serial) ?? {
-                                serial,
-                                model: null,
-                                state: 'device',
-                              })}
-                            </span>
-                            <span className="text-[8px] text-slate-400">{steps.length} {t(TranslationKey.AssistantLogs)}</span>
-                          </summary>
-                          <div className="space-y-1.5 border-t border-slate-200 p-1.5">
-                            {steps.map(step => (
-                              <button
-                                key={step.key}
-                                type="button"
-                                onClick={() => setSelectedStep(step.key)}
-                                className="flex w-full items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-violet-200 hover:bg-violet-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-                              >
-                                <span className="text-[13px] text-slate-300" aria-hidden="true">›</span>
-                                <span className={`h-2 w-2 shrink-0 rounded-full ${
-                                  step.status === 'running' ? 'animate-pulse bg-amber-400' : step.status === 'error' ? 'bg-rose-500' : 'bg-emerald-500'
-                                }`} />
-                                <span className="min-w-0 flex-1">
-                                  <span className="block truncate text-[10px] font-semibold text-slate-700">{step.taskTitle}</span>
-                                  <span className="mt-0.5 block truncate text-[9px] text-slate-500">{step.title}</span>
-                                  {step.actionLabel && (
-                                    <span className="mt-0.5 block truncate text-[9px] text-slate-400">{step.actionLabel}</span>
-                                  )}
-                                </span>
-                                <span className="shrink-0 text-[9px] text-slate-400">
-                                  {t(TranslationKey.AssistantStep, { step: step.step })}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        </details>
-                      ))}
-                    </div>
-                  </details>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => setRunDialogOpen(true)}
+                    className="flex min-w-0 max-w-[86%] flex-1 items-center gap-3 rounded-[3px_11px_11px_11px] border border-[#e5e3fb] bg-[#faf9ff] px-3.5 py-3 text-left hover:border-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                  >
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${
+                      isRunning ? 'animate-pulse bg-amber-400' : conversation.status === 'success' ? 'bg-emerald-500' : conversation.status === 'error' ? 'bg-rose-500' : 'bg-slate-400'
+                    }`} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[11px] font-bold text-[#4f5670]">{runTitle}</span>
+                      <span className="mt-1 block text-[9px] text-[#9ba1b4]">{statusText} · {conversation.model}</span>
+                    </span>
+                    <span className="shrink-0 text-[10px] font-semibold text-violet-600">{t(TranslationKey.AssistantViewRun)} ›</span>
+                  </button>
                 </div>
                 )}
                 {conversation.review && !isRunning && (
                   <RuleReview
                     review={conversation.review}
                     onApproveDraft={markdown => void conversation.approveDraft(markdown)}
-                    onStart={() => void conversation.startTest()}
+                    onStart={() => {
+                      setRunDialogOpen(true);
+                      void conversation.startTest();
+                    }}
                     onDraftNew={() => void conversation.draftNewRule()}
                     onDiscard={conversation.discard}
                   />
@@ -402,7 +318,7 @@ export default function AssistantPage() {
                               : t(TranslationKey.AssistantResultCompleted)}
                           </p>
                           <p className="mt-0.5 text-[9px] text-slate-400">
-                            {conversation.currentStep} {t(TranslationKey.AssistantStepsChecked)}
+                            {checkedSteps} {t(TranslationKey.AssistantStepsChecked)}
                           </p>
                         </div>
                       </div>
@@ -493,69 +409,24 @@ export default function AssistantPage() {
           activeRunId={conversation.activeRunId}
           disabled={isRunning}
           onOpen={id => {
-            setSelectedStep(null);
+            setRunDialogOpen(false);
             void conversation.openRun(id);
           }}
           onDelete={id => void conversation.deleteSavedRun(id)}
         />,
         sidebarSlot,
       )}
-      {selectedProcessStep && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-4"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) setSelectedStep(null);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="conversation-step-title"
-            className="max-h-[88vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-          >
-            <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-              <div className="min-w-0">
-                <p className="text-[9px] font-bold tracking-[.12em] text-violet-600">
-                  {t(TranslationKey.AssistantStep, { step: selectedProcessStep.step })}
-                </p>
-                <h2 id="conversation-step-title" className="mt-1 truncate text-sm font-bold text-slate-800">
-                  {selectedProcessStep.title}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedStep(null)}
-                className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-lg text-slate-500 hover:bg-slate-200"
-                aria-label={t(TranslationKey.CommonClose)}
-              >
-                ×
-              </button>
-            </header>
-            <div className="max-h-[calc(88vh-76px)] overflow-y-auto p-5">
-              <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">
-                {selectedProcessStep.detail}
-              </p>
-              {selectedProcessStep.actionLabel && (
-                <p className="mt-3 text-[10px] font-semibold text-slate-500">
-                  {selectedProcessStep.actionLabel}
-                </p>
-              )}
-              {selectedProcessStep.action && (
-                <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-[10px] leading-5 text-slate-100">
-                  {JSON.stringify(selectedProcessStep.action, null, 2)}
-                </pre>
-              )}
-              {selectedProcessStep.screenshot && (
-                <img
-                  src={selectedProcessStep.screenshot}
-                  alt={t(TranslationKey.MonitorScreenshotAlt, { device: selectedProcessStep.deviceSerial })}
-                  className="mt-4 max-h-[65vh] w-full rounded-xl border border-slate-200 bg-slate-50 object-contain"
-                />
-              )}
-            </div>
-          </section>
-        </div>
+      {runDialogOpen && (
+        <RunDialog
+          title={runTitle}
+          statusText={statusText}
+          running={isRunning}
+          taskPlan={conversation.taskPlan}
+          logs={conversation.logs}
+          devices={conversation.devices}
+          onStop={conversation.cancel}
+          onClose={() => setRunDialogOpen(false)}
+        />
       )}
     </div>
   );

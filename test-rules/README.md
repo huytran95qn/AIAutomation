@@ -1,45 +1,45 @@
 # Test rules
 
-Mỗi file `.md` trong thư mục này là một rule test (file `README.md` được bỏ qua). Rule chỉ được áp dụng khi prompt ghi `rule:<id>`; khi đó plan phải thực hiện đúng rule đó.
+Each `.md` file in this folder is one test rule (`README.md` itself is ignored). A rule applies only when the prompt contains `rule:<id>`; the plan must then follow that rule exactly.
 
-## Định dạng
+## Format
 
 ```markdown
 ---
-id: ten-rule
-title: Tên test case
-keywords: từ khóa 1, từ khóa 2
+id: rule-name
+title: Test case name
+keywords: keyword 1, keyword 2
 ---
 
-## Điều kiện trước
+## Preconditions
 - ...
 
-## Các bước bắt buộc
-1. [A,B] Bước cả hai thiết bị cùng làm
-2. [A] Bước chỉ thiết bị A làm
+## Steps
+1. [A,B] A step both devices perform
+2. [A] A step only device A performs
 
-## PASS khi
+## PASS when
 - ...
 
-## Cấm
+## Forbidden
 - ...
 
-## Dọn dẹp
+## Cleanup
 - [A] ...
 ```
 
-- `id`: chữ thường, số và dấu `-`.
-- Bắt buộc có `title`, `keywords`, `Các bước bắt buộc` và `PASS khi`. Các mục còn lại tùy chọn.
-- `[A,B]` là vai trò thiết bị: A là thiết bị được `@` đầu tiên trong prompt, B là thiết bị thứ hai. Không ghi vai trò nghĩa là mọi thiết bị.
-- Tiêu đề mục phải đúng chính tả. File sai định dạng sẽ bị báo lỗi, không bị bỏ qua.
+- `id`: lowercase letters, digits and `-`.
+- `title`, `keywords`, `Steps` and `PASS when` are required. The other sections are optional.
+- `[A,B]` are device roles: A is the first device `@`-mentioned in the prompt, B is the second. A step without roles applies to every device.
+- Section headings must be spelled as shown (case does not matter). A badly formatted file is reported as an error, not skipped.
 
-## Chọn rule
+## Choosing a rule
 
-Thêm `rule:<id>` vào prompt. Không ghi thì app không kiểm tra rule nào và lập plan thẳng từ yêu cầu. Muốn soạn rule mới, bấm "Soạn rule mới" ở màn hình duyệt plan.
+Add `rule:<id>` to the prompt. Without it, the app checks no rule and builds the plan directly from the request. To write a new rule, click "Draft a new rule instead" on the plan review screen.
 
-## Điều được ép bằng code và điều do AI đánh giá
+## What code enforces and what the AI judges
 
-- **Code ép:** mọi bước đều có trong plan, đúng thiết bị, chạy đúng thứ tự, không có bước ngoài rule.
-- **AI đánh giá từ ảnh:** bước đã đạt hay chưa, `PASS khi`, và việc tuân thủ mục `Cấm` khi thao tác.
+- **Enforced by code:** every step is in the plan, on the right devices, in the right order, with no steps outside the rule.
+- **Judged by the AI from screenshots:** whether each step is done, the `PASS when` criteria, and whether the `Forbidden` section is respected.
 
-Đổi vị trí thư mục bằng biến môi trường `ORBIT_TEST_RULES_DIR`.
+Set the `ORBIT_TEST_RULES_DIR` environment variable to use a different folder.

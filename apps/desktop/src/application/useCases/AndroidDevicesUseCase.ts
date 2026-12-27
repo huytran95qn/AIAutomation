@@ -44,14 +44,6 @@ export class AndroidDevicesUseCase {
     return this.repository.saveTestRule(markdown);
   }
 
-  launchApp(serial: string, packageName: string): Promise<void> {
-    return this.repository.launchApp(serial, packageName);
-  }
-
-  foregroundPackage(serial: string): Promise<string | null> {
-    return this.repository.foregroundPackage(serial);
-  }
-
   startMirror(serial: string, id: number, bounds: MirrorBounds, onEvent: (error: string | null) => void): Promise<void> {
     return this.repository.startMirror(serial, id, bounds, onEvent);
   }
