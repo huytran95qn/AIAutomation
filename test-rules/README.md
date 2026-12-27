@@ -1,6 +1,6 @@
 # Test rules
 
-Mỗi file `.md` trong thư mục này là một rule test (file `README.md` được bỏ qua). Ứng dụng chỉ chạy test khi có rule, và plan phải thực hiện đúng rule đó.
+Mỗi file `.md` trong thư mục này là một rule test (file `README.md` được bỏ qua). Rule chỉ được áp dụng khi prompt ghi `rule:<id>`; khi đó plan phải thực hiện đúng rule đó.
 
 ## Định dạng
 
@@ -35,7 +35,7 @@ keywords: từ khóa 1, từ khóa 2
 
 ## Chọn rule
 
-Rule khớp nhiều `keywords` nhất với prompt được chọn. Để chỉ định rõ, thêm `rule:<id>` vào prompt. Nếu không rule nào khớp, AI soạn nháp để bạn sửa và duyệt trước khi lưu.
+Thêm `rule:<id>` vào prompt. Không ghi thì app không kiểm tra rule nào và lập plan thẳng từ yêu cầu. Muốn soạn rule mới, bấm "Soạn rule mới" ở màn hình duyệt plan.
 
 ## Điều được ép bằng code và điều do AI đánh giá
 

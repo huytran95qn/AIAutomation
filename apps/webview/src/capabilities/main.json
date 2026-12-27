@@ -14,10 +14,6 @@
     "allow-start-mirror",
     "allow-resize-mirror",
     "allow-stop-mirror",
-    "allow-analyze-screen",
-    "allow-plan-goal",
-    "allow-find-test-rule",
-    "allow-draft-test-rule",
-    "allow-save-test-rule"
+    "allow-backend-request"
   ]
 }

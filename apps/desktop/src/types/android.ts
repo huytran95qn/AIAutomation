@@ -62,7 +62,8 @@ export type PlanGoalInput = {
   model: string;
   prompt: string;
   devices: string[];
-  ruleId: string;
+  /** Absent when the prompt names no test rule. */
+  ruleId?: string;
 };
 
 export type DraftRuleInput = Omit<PlanGoalInput, 'ruleId'>;

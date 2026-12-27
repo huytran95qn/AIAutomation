@@ -7,6 +7,6 @@
     "dev:desktop": "pnpm --filter @orbit/webview dev",
     "build:desktop": "pnpm --filter @orbit/webview build",
     "build": "pnpm --filter @orbit/desktop build",
-    "test": "pnpm --filter @orbit/desktop test && cargo test --workspace"
+    "test": "pnpm --filter @orbit/backend test && pnpm --filter @orbit/desktop test && cargo test --workspace"
   }
 }

@@ -59,22 +59,27 @@ export function stopMirror(id: number): Promise<void> {
   return invoke<void>('stop_mirror', { id });
 }
 
+/** AI and test rules live in apps/backend; Rust only forwards the method and its parameters. */
+function backend<T>(method: string, params: object): Promise<T> {
+  return invoke<T>('backend_request', { method, params });
+}
+
 export function analyzeScreen(input: AnalyzeScreenInput): Promise<ScreenDecision> {
-  return invoke<ScreenDecision>('analyze_screen', { input });
+  return backend('ai.analyzeScreen', input);
 }
 
 export function planGoal(input: PlanGoalInput): Promise<TaskPlan> {
-  return invoke<TaskPlan>('plan_goal', { input });
-}
-
-export function findTestRule(prompt: string): Promise<TestRule | null> {
-  return invoke<TestRule | null>('find_test_rule', { prompt });
+  return backend('ai.planGoal', input);
 }
 
 export function draftTestRule(input: DraftRuleInput): Promise<string> {
-  return invoke<string>('draft_test_rule', { input });
+  return backend('ai.draftTestRule', input);
+}
+
+export function findTestRule(prompt: string): Promise<TestRule | null> {
+  return backend('rules.find', { prompt });
 }
 
 export function saveTestRule(markdown: string): Promise<TestRule> {
-  return invoke<TestRule>('save_test_rule', { markdown });
+  return backend('rules.save', { markdown });
 }

@@ -5,7 +5,8 @@
 ## Kiến trúc
 
 - `apps/desktop`: giao diện React + TypeScript + Vite + Tailwind CSS và phần client gọi Tauri IPC; có thể chạy Vite độc lập để phát triển giao diện.
-- `apps/webview`: ứng dụng Tauri/WebView độc lập, cung cấp cửa sổ desktop, AI vision và cầu nối IPC với các lệnh ADB được giới hạn quyền. Shell tải giao diện từ `apps/desktop`.
+- `apps/webview`: ứng dụng Tauri/WebView độc lập, cung cấp cửa sổ desktop, các lệnh ADB được giới hạn quyền và cầu nối tới backend. Shell tải giao diện từ `apps/desktop`.
+- `apps/backend`: backend NestJS gọi Claude CLI (phân tích màn hình, soạn rule, lập plan) và quản lý test rule. Web view chọn method, Rust chỉ chuyển tiếp.
 - `crates/android-tools`: thư viện Rust liệt kê thiết bị, chụp màn hình và gửi thao tác tap/swipe/text/key qua ADB; các thao tác được desktop gọi trên worker thread.
 
 ### Cấu trúc React
@@ -27,6 +28,19 @@ Frontend được tổ chức theo trách nhiệm, dựa trên bài viết [Reac
 Chỉ tạo thêm các thư mục như `assets`, `contexts` hoặc `states` khi thực sự cần. `App` điều phối view; monitor tiếp tục được giữ mounted khi chuyển view để không mất lựa chọn thiết bị.
 
 DI sử dụng TSyringe: use case được đánh dấu `@Injectable()` và khai báo dependency bằng `@Inject(RepositoryClass)`. Trong hook React, `useRefInstance(UseCaseClass)` tạo instance theo vòng đời component; các use case mặc định là transient, không chia sẻ trạng thái toàn cục. React vẫn quản lý trạng thái hiển thị và lifecycle; use case xử lý nghiệp vụ, repository xử lý truy cập dữ liệu. Trong React Strict Mode ở môi trường phát triển, việc render thử có thể tạo thêm instance bị loại bỏ, vì vậy constructor không nên thực hiện side effect.
+
+## Backend
+
+Rust chạy `node apps/backend/dist/main.js` ở lần gọi đầu tiên và trao đổi qua stdin/stdout, mỗi dòng một JSON: request `{ id, method, params }`, response `{ id, ok, result | error }`. Không mở cổng mạng. Log của backend ghi ra stderr.
+
+| Method | Việc làm |
+| --- | --- |
+| `ai.analyzeScreen` | Chọn action tiếp theo từ ảnh màn hình |
+| `ai.draftTestRule` | Soạn nháp rule |
+| `ai.planGoal` | Chuyển rule và prompt thành plan |
+| `rules.find` / `rules.save` | Tìm và lưu test rule |
+
+Lệnh `pnpm dev:desktop` và `pnpm build:desktop` tự build backend. Khi đang chạy dev, sửa backend thì chạy `pnpm --filter @orbit/backend build` rồi khởi động lại app. Máy chạy app cần có `node` trong PATH; dùng `ORBIT_BACKEND_ENTRY` nếu `main.js` nằm ở chỗ khác.
 
 ## Desktop Tauri và Android monitor
 
@@ -69,4 +83,4 @@ Khung thiết bị nhúng cửa sổ [scrcpy](https://github.com/Genymobile/scrc
 
 Conversation dùng tài khoản đăng nhập của Claude CLI và chỉ nhận JSON action có cấu trúc hợp lệ. AI không được cấp action khác ngoài tap, swipe, nhập văn bản ASCII an toàn hoặc phím Android được allowlist. Ảnh được cung cấp cho Claude qua CLI và cần tuân theo chính sách dữ liệu của tài khoản/provider.
 
-Test chỉ chạy theo rule trong [test-rules/](test-rules/README.md). Ứng dụng chọn rule khớp với prompt (hoặc `rule:<id>`), nếu chưa có thì AI soạn nháp để bạn duyệt và lưu. `plan_goal` chuyển rule và prompt thành DAG; code từ chối plan bỏ bước, thêm bước hoặc sai thiết bị, và bắt mỗi bước đợi bước trước hoàn thành. Bạn duyệt plan rồi mới chạy trên thiết bị. Các bước `Dọn dẹp` vẫn chạy khi bước chính thất bại (không chạy khi bạn bấm Dừng). Khi một giá trị chỉ biết được từ màn hình, task ghi nhận nó bằng `captureAs` và các task sau dùng `{{captured.tên}}`, hoặc `{{changed.tên}}` cho một giá trị văn bản mới để nhập vào. Với giá trị chọn từ danh sách (ví dụ cycle), task đổi ghi nhận lựa chọn thực tế bằng `captureAs: tên_selected`; app không chấp nhận nếu nó vẫn trùng `{{captured.tên}}`.
+Rule trong [test-rules/](test-rules/README.md) chỉ được áp dụng khi prompt ghi `rule:<id>`; không ghi thì plan được lập thẳng từ yêu cầu. `ai.planGoal` chuyển prompt (và rule nếu có) thành DAG; khi có rule, code từ chối plan bỏ bước, thêm bước hoặc sai thiết bị, và bắt mỗi bước đợi bước trước hoàn thành. Bạn duyệt plan rồi mới chạy trên thiết bị. Các bước `Dọn dẹp` vẫn chạy khi bước chính thất bại (không chạy khi bạn bấm Dừng). Khi một giá trị chỉ biết được từ màn hình, task ghi nhận nó bằng `captureAs` và các task sau dùng `{{captured.tên}}`, hoặc `{{changed.tên}}` cho một giá trị văn bản mới để nhập vào. Với giá trị chọn từ danh sách (ví dụ cycle), task đổi ghi nhận lựa chọn thực tế bằng `captureAs: tên_selected`; app không chấp nhận nếu nó vẫn trùng `{{captured.tên}}`.

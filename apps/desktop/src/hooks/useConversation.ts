@@ -26,7 +26,7 @@ export type ConversationStatus = 'idle' | 'running' | 'review' | 'success' | 'er
 /** What the user must approve before any device is touched. */
 export type Review =
   | { kind: 'draft'; markdown: string }
-  | { kind: 'plan'; rule: TestRule; plan: TaskPlan; devices: string[] };
+  | { kind: 'plan'; rule: TestRule | null; plan: TaskPlan; devices: string[] };
 export type TestRequest = { model: string; prompt: string; devices: string[] };
 export type ConversationMessage = {
   id: number;
@@ -190,7 +190,7 @@ export function useConversation() {
 
   async function executeDeviceTask(
     task: PlannedTask,
-    rule: TestRule,
+    rule: TestRule | null,
     serial: string,
     tokenToCheck: number,
   ): Promise<string> {
@@ -358,7 +358,7 @@ export function useConversation() {
 
   async function runPhase(
     tasks: PlannedTask[],
-    rule: TestRule,
+    rule: TestRule | null,
     token: number,
     completed: Set<string>,
     failed: Set<string>,
@@ -413,8 +413,8 @@ export function useConversation() {
     setStatus('review');
   }
 
-  async function planWithRule(rule: TestRule, request: TestRequest, token: number) {
-    const plan = await useCase.planGoal({ ...request, ruleId: rule.id });
+  async function planTest(rule: TestRule | null, request: TestRequest, token: number) {
+    const plan = await useCase.planGoal({ ...request, ruleId: rule?.id });
     if (token !== runToken.current) return;
     taskPlanRef.current = plan;
     setTaskPlan(plan);
@@ -470,8 +470,7 @@ export function useConversation() {
     await guarded(async token => {
       const rule = await useCase.findTestRule(request);
       if (token !== runToken.current) return;
-      if (rule) await planWithRule(rule, next, token);
-      else await draftRule(next, token);
+      await planTest(rule, next, token);
     });
   }
 
@@ -484,7 +483,7 @@ export function useConversation() {
       saved = true;
       if (token !== runToken.current) return;
       setReview(null);
-      await planWithRule(rule, request, token);
+      await planTest(rule, request, token);
     });
     // Keep the edited draft on screen when it could not be saved.
     if (!saved) awaitReview({ kind: 'draft', markdown });

@@ -67,6 +67,14 @@ describe('task coordinator', () => {
     expect(report).toContain('Cleanup is not finished');
   });
 
+  it('reports each task when no rule was named', () => {
+    const report = buildTaskSummary(null, { title: 'Open', facts: [], tasks }, new Set(tasks.map(task => task.id)), new Set(), 2);
+    expect(report).toContain('PASS — ');
+    expect(report).toContain('PASS · Rename on A');
+    expect(report).not.toContain('Rule:');
+    expect(ruleGuidance(null, tasks[0])).toBe('');
+  });
+
   it('runs cleanup separately and passes rule constraints to the agent', () => {
     const [main, cleanup] = splitPhases([...tasks, restore]);
     expect(main).toHaveLength(4);

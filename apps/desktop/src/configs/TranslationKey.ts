@@ -76,6 +76,8 @@ export enum TranslationKey {
   AssistantFailed = 'assistant.failed',
   AssistantCancelled = 'assistant.cancelled',
   AssistantAwaitingApproval = 'assistant.awaitingApproval',
+  AssistantFreePlanTitle = 'assistant.freePlanTitle',
+  AssistantFreePlanHint = 'assistant.freePlanHint',
   AssistantRuleDraftTitle = 'assistant.ruleDraftTitle',
   AssistantRuleDraftHint = 'assistant.ruleDraftHint',
   AssistantSaveRule = 'assistant.saveRule',

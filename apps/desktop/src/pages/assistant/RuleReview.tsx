@@ -42,13 +42,15 @@ export default function RuleReview({ review, onApproveDraft, onStart, onDraftNew
 
   const { rule, plan, devices } = review;
   const lists: [TranslationKey, string[]][] = [
-    [TranslationKey.AssistantPassCriteria, rule.passCriteria],
-    [TranslationKey.AssistantForbidden, rule.forbidden],
+    [TranslationKey.AssistantPassCriteria, rule?.passCriteria ?? []],
+    [TranslationKey.AssistantForbidden, rule?.forbidden ?? []],
   ];
   return (
     <section className="rounded-xl border border-violet-200 bg-violet-50/40 p-4">
-      <h3 className="text-xs font-bold text-slate-800">{t(TranslationKey.AssistantPlanReviewTitle)}</h3>
-      <p className="mt-1 text-[11px] text-slate-500">{rule.title} · test-rules/{rule.id}.md</p>
+      <h3 className="text-xs font-bold text-slate-800">{t(rule ? TranslationKey.AssistantPlanReviewTitle : TranslationKey.AssistantFreePlanTitle)}</h3>
+      <p className="mt-1 text-[11px] text-slate-500">
+        {rule ? `${rule.title} · test-rules/${rule.id}.md` : t(TranslationKey.AssistantFreePlanHint)}
+      </p>
       <p className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-violet-700">
         {devices.map((serial, index) => (
           <span key={serial} className="rounded-full bg-violet-100 px-2.5 py-1">
@@ -57,7 +59,13 @@ export default function RuleReview({ review, onApproveDraft, onStart, onDraftNew
         ))}
       </p>
       <ol className="mt-3 space-y-2">
-        {[...rule.steps, ...rule.cleanup].map(step => (
+        {!rule && plan.tasks.map(task => (
+          <li key={task.id} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+            <p className="text-[11px] font-semibold text-slate-700">{task.title}</p>
+            <p className="mt-1 text-[10px] leading-4 text-slate-500">{task.instruction}</p>
+          </li>
+        ))}
+        {rule && [...rule.steps, ...rule.cleanup].map(step => (
           <li key={step.id} className="rounded-lg border border-slate-200 bg-white px-3 py-2">
             <p className="text-[11px] font-semibold text-slate-700">
               {step.id}) {step.roles.length > 0 && `[${step.roles.join(', ')}] `}{step.text}

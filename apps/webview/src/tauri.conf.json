@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.orbitsynclab.desktop",
   "build": {
-    "beforeDevCommand": "pnpm --filter @orbit/desktop dev",
+    "beforeDevCommand": "pnpm --filter @orbit/backend build && pnpm --filter @orbit/desktop dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm --filter @orbit/desktop build",
+    "beforeBuildCommand": "pnpm --filter @orbit/backend build && pnpm --filter @orbit/desktop build",
     "frontendDist": "../../desktop/dist"
   },
   "app": {

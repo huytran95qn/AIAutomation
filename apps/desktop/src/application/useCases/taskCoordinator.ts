@@ -20,7 +20,8 @@ export function splitPhases(tasks: PlannedTask[]): [PlannedTask[], PlannedTask[]
 }
 
 /** Rule text the device agent must obey while performing a task. */
-export function ruleGuidance(rule: TestRule, task: Pick<PlannedTask, 'ruleStep'>): string {
+export function ruleGuidance(rule: TestRule | null, task: Pick<PlannedTask, 'ruleStep'>): string {
+  if (!rule) return '';
   const step = [...rule.steps, ...rule.cleanup].find(item => item.id === task.ruleStep);
   const first = rule.steps[0]?.id === task.ruleStep;
   const last = rule.steps[rule.steps.length - 1]?.id === task.ruleStep;
@@ -35,21 +36,23 @@ export function ruleGuidance(rule: TestRule, task: Pick<PlannedTask, 'ruleStep'>
 /** `<name>_selected` captures the option the agent picked in place of `captured.<name>`. */
 const SELECTED_SUFFIX = '_selected';
 
-/** One verdict line per rule step. */
+/** One verdict line per rule step, or per task when there is no rule. */
 export function buildTaskSummary(
-  rule: TestRule,
+  rule: TestRule | null,
   plan: Pick<TaskPlan, 'title' | 'facts' | 'tasks'>,
   completed: ReadonlySet<string>,
   failed: ReadonlySet<string>,
   deviceCount: number,
   failureReason?: string,
 ): string {
-  const status = (stepId: string) => {
-    const tasks = plan.tasks.filter(task => task.ruleStep === stepId);
+  const verdict = (tasks: PlannedTask[]) => {
     if (tasks.some(task => failed.has(task.id))) return 'FAIL';
     return tasks.length > 0 && tasks.every(task => completed.has(task.id)) ? 'PASS' : 'BLOCKED';
   };
-  const passed = rule.steps.every(step => status(step.id) === 'PASS');
+  const status = (stepId: string) => verdict(plan.tasks.filter(task => task.ruleStep === stepId));
+  const passed = rule
+    ? rule.steps.every(step => status(step.id) === 'PASS')
+    : verdict(plan.tasks) === 'PASS';
   const facts = new Map(plan.facts.map(fact => [fact.key, fact.value]));
   const values = [...facts]
     .filter(([key]) => key.startsWith('captured.') && !key.endsWith(SELECTED_SUFFIX))
@@ -60,11 +63,13 @@ export function buildTaskSummary(
     });
   return [
     `${passed ? 'PASS' : 'FAIL'} — ${plan.title}`,
-    `Rule: ${rule.id}`,
-    ...[...rule.steps, ...rule.cleanup].map(step => `${status(step.id)} · ${step.id}) ${step.text}`),
+    rule && `Rule: ${rule.id}`,
+    ...(rule
+      ? [...rule.steps, ...rule.cleanup].map(step => `${status(step.id)} · ${step.id}) ${step.text}`)
+      : plan.tasks.map(task => `${verdict([task])} · ${task.title}`)),
     ...values,
     `${completed.size}/${plan.tasks.length} tasks · ${deviceCount} devices`,
-    rule.cleanup.some(step => status(step.id) !== 'PASS') && 'Cleanup is not finished; check the devices.',
+    rule?.cleanup.some(step => status(step.id) !== 'PASS') && 'Cleanup is not finished; check the devices.',
     failureReason,
   ].filter(Boolean).join('\n');
 }
