@@ -424,6 +424,8 @@ export default function AssistantPage() {
           taskPlan={conversation.taskPlan}
           logs={conversation.logs}
           devices={conversation.devices}
+          mentioned={mentionedDeviceSerials(sessionGoal)}
+          onRefreshDevices={() => void conversation.refreshDevices()}
           onStop={conversation.cancel}
           onClose={() => setRunDialogOpen(false)}
         />

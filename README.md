@@ -58,13 +58,13 @@ To create a release build, run `pnpm build:desktop`; the shell builds the fronte
 
 ## Following a run
 
-After you click **Run test**, a popup shows the device screen on the left and the AI's steps on the right. Closing the popup does not stop the test; click the status bar in the chat to open it again.
+After you click **Run test**, a popup shows one live screen per device in the test (roles A, B, C… follow the `@` mention order) and one timeline of the AI's steps. Closing the popup does not stop the test; click the status bar in the chat to open it again.
 
 To test the ADB commands on a real device (requires SmartThings): `ANDROID_SERIAL=emulator-5554 cargo test -p android-tools -- --ignored`.
 
 ### Live screen
 
-The device frame in the popup embeds a [scrcpy](https://github.com/Genymobile/scrcpy) window inside the app window (Windows only; `scrcpy` and `adb` must be on PATH). It is view-only and does not control the device. Because it is a Win32 window layered on top of the UI, HTML cannot be drawn over it.
+Each device frame in the popup embeds its own [scrcpy](https://github.com/Genymobile/scrcpy) window inside the app window (Windows only; `scrcpy` and `adb` must be on PATH). It is view-only and does not control the device. On physical devices, accept the USB debugging prompt, and turn on **Stay awake** in Developer options so the screen does not switch off during long tests. Because each is a Win32 window layered on top of the UI, HTML cannot be drawn over it.
 
 ## Limits
 

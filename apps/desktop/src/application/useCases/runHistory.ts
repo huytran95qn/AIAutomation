@@ -39,6 +39,6 @@ export function reopenRun(run: StoredRun): StoredRun {
   return {
     ...run,
     status: 'cancelled',
-    logs: run.logs.map(log => log.status === 'running' ? { ...log, status: 'error' as const } : log),
+    logs: run.logs.map(log => log.status === 'running' ? { ...log, status: 'cancelled' as const } : log),
   };
 }

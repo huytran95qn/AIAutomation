@@ -31,7 +31,7 @@ describe('saved test runs', () => {
 
     const stored = await loadRun('1');
     expect(stored?.logs).toEqual([{ ...log, detail: 'updated' }]);
-    expect(reopenRun(stored!)).toMatchObject({ status: 'cancelled', logs: [{ status: 'error' }] });
+    expect(reopenRun(stored!)).toMatchObject({ status: 'cancelled', logs: [{ status: 'cancelled' }] });
 
     await deleteRun('1');
     expect(await loadRun('1')).toBeNull();

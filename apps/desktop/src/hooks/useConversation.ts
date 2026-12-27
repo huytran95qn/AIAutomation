@@ -42,7 +42,9 @@ export type ConversationLog = {
   title: string;
   detail: string;
   timestamp: number;
-  status: 'running' | 'success' | 'error';
+  status: 'running' | 'success' | 'error' | 'cancelled';
+  /** What a still running step is waiting for. */
+  phase?: 'capturing' | 'analyzing';
   screenshot?: string;
   action?: DeviceAction;
 };
@@ -212,19 +214,21 @@ export function useConversation() {
           for (let step = 1; step <= MAX_STEPS; step += 1) {
             if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
             setCurrentStep(previous => Math.max(previous, step));
-            const screenshot = await useCase.captureScreen(serial);
-            if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
-            setLatestScreenshot(screenshot);
-            addLog({
+            // Stays running until the AI has answered, so the step is not shown as done early.
+            const stepLog = addLog({
               deviceSerial: serial,
               taskId: task.id,
               step,
               type: 'capture',
-              title: 'Screen captured',
+              title: 'Screen capture',
               detail: `Screenshot sent for step ${step}.`,
-              screenshot,
-              status: 'success',
+              phase: 'capturing',
+              status: 'running',
             });
+            const screenshot = await useCase.captureScreen(serial);
+            if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
+            setLatestScreenshot(screenshot);
+            updateLog(stepLog, { screenshot, phase: 'analyzing' });
 
             const decision = await useCase.analyzeScreen({
               model: model.trim(),
@@ -269,6 +273,7 @@ export function useConversation() {
               detail: problem ?? decision.reason,
               status: decision.failed ? 'error' : 'success',
             });
+            updateLog(stepLog, { status: 'success' });
 
             if (decision.failed) throw new Error(`Rule not met: ${decision.reason}`);
             if (problem) {
@@ -343,6 +348,11 @@ export function useConversation() {
         } catch (caught) {
           if (!running.current || tokenToCheck !== runToken.current) return 'cancelled';
           const message = errorMessage(caught);
+          setLogs(previous => previous.map(log =>
+            log.deviceSerial === serial && log.taskId === task.id && log.status === 'running'
+              ? { ...log, status: 'error' }
+              : log
+          ));
           addLog({
             deviceSerial: serial,
             taskId: task.id,
@@ -540,6 +550,7 @@ export function useConversation() {
     running.current = false;
     setStatus('cancelled');
     setError('');
+    setLogs(previous => previous.map(log => log.status === 'running' ? { ...log, status: 'cancelled' } : log));
     addLog({
       deviceSerial: '',
       taskId: 'session',

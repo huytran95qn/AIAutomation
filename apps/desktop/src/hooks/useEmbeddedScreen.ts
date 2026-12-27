@@ -40,12 +40,13 @@ function measure(element: HTMLElement): MirrorBounds {
     clipTop: Math.round(top * scale) - y,
     clipRight: Math.round(right * scale) - x,
     clipBottom: Math.round(bottom * scale) - y,
-    radius: Math.round(25 * scale),
+    // Scales with the frame so small frames stay rounded correctly.
+    radius: Math.round(rect.width * 0.1 * scale),
   };
 }
 
 /** Giữ một cửa sổ scrcpy nằm đúng trên phần tử `area` trong suốt thời gian bật. */
-export function useEmbeddedScreen(serial: string, enabled: boolean, area: RefObject<HTMLElement>): MirrorState {
+export function useEmbeddedScreen(serial: string, enabled: boolean, area: RefObject<HTMLElement>, attempt = 0): MirrorState {
   const useCase = useRefInstance(AndroidDevicesUseCase);
   const [state, setState] = useState<MirrorState>({ status: 'off' });
 
@@ -94,7 +95,7 @@ export function useEmbeddedScreen(serial: string, enabled: boolean, area: RefObj
     frame = requestAnimationFrame(follow);
 
     return close;
-  }, [serial, enabled]);
+  }, [serial, enabled, attempt]);
 
   return state;
 }

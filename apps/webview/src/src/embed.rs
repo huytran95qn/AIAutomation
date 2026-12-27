@@ -35,6 +35,7 @@ mod platform {
         }
         pub fn resize(&self, _: u64, _: Bounds) {}
         pub fn stop(&self, _: u64) {}
+        pub fn clear(&self) {}
     }
 }
 
@@ -42,6 +43,7 @@ mod platform {
 mod platform {
     use super::{Bounds, Events};
     use crate::job::job_for;
+    use std::collections::HashMap;
     use std::io::{BufRead, BufReader};
     use std::os::windows::io::OwnedHandle;
     use std::os::windows::process::CommandExt;
@@ -61,7 +63,7 @@ mod platform {
     const WINDOW_TIMEOUT: Duration = Duration::from_secs(20);
 
     struct Session {
-        id: u64,
+        serial: String,
         child: Option<Child>,
         /// Closing this kills scrcpy together with the `adb shell` it started, which is what
         /// keeps the server (and a video encoder) alive on the device.
@@ -83,25 +85,27 @@ mod platform {
         }
     }
 
-    /// The single embedded mirror. No lock is held while calling window functions,
-    /// because those can wait on the UI thread.
-    #[derive(Default)]
-    pub struct Mirror(Arc<Mutex<Option<Session>>>);
+    type Sessions = HashMap<u64, Session>;
 
-    fn lock(slot: &Mutex<Option<Session>>) -> MutexGuard<'_, Option<Session>> {
-        slot.lock().unwrap_or_else(|error| error.into_inner())
+    /// The embedded mirrors, one per device, keyed by the id the web view chose. No lock is
+    /// held while calling window functions, because those can wait on the UI thread.
+    #[derive(Default)]
+    pub struct Mirror(Arc<Mutex<Sessions>>);
+
+    fn lock(sessions: &Mutex<Sessions>) -> MutexGuard<'_, Sessions> {
+        sessions.lock().unwrap_or_else(|error| error.into_inner())
     }
 
     impl Mirror {
         pub fn start(&self, parent: isize, serial: String, id: u64, bounds: Bounds, events: Events) -> Result<(), String> {
             android_tools::check_serial(&serial)?;
-            lock(&self.0).take();
+            lock(&self.0).retain(|_, session| session.serial != serial);
             let title = format!("orbit-mirror-{id}");
             let mut command = Command::new("scrcpy");
             command
                 .args(["--serial", &serial, "--window-title", &title])
                 .args(["--window-borderless", "--no-window-aspect-ratio-lock", "--no-audio", "--no-control"])
-                .args(["--window-x", "-4000", "--window-y", "0", "--max-size", "1600"])
+                .args(["--window-x", "-4000", "--window-y", "0", "--max-size", "1024"])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::piped())
@@ -133,16 +137,14 @@ mod platform {
                 });
             }
             let process = child.id();
-            *lock(&self.0) = Some(Session { id, child: Some(child), job, window: None, bounds });
+            lock(&self.0).insert(id, Session { serial, child: Some(child), job, window: None, bounds });
 
-            let slot = self.0.clone();
+            let sessions = self.0.clone();
             thread::spawn(move || {
-                if let Err(reason) = watch(&slot, parent as HWND, id, process, &title, &events) {
+                if let Err(reason) = watch(&sessions, parent as HWND, id, process, &title, &events) {
                     let detail = last_error.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                    let mut current = lock(&slot);
-                    if current.as_ref().is_some_and(|session| session.id == id) {
-                        current.take();
-                        drop(current);
+                    let ended = lock(&sessions).remove(&id);
+                    if ended.is_some() {
                         let _ = events.send(Some(if detail.is_empty() { reason } else { detail }));
                     }
                 }
@@ -151,30 +153,29 @@ mod platform {
         }
 
         pub fn resize(&self, id: u64, bounds: Bounds) {
-            let window = match lock(&self.0).as_mut() {
-                Some(session) if session.id == id => {
-                    session.bounds = bounds;
-                    session.window
-                }
-                _ => None,
-            };
+            let window = lock(&self.0).get_mut(&id).and_then(|session| {
+                session.bounds = bounds;
+                session.window
+            });
             if let Some(window) = window {
                 place(window as HWND, bounds);
             }
         }
 
         pub fn stop(&self, id: u64) {
-            let mut current = lock(&self.0);
-            if current.as_ref().is_some_and(|session| session.id == id) {
-                current.take();
-            }
+            lock(&self.0).remove(&id);
+        }
+
+        /// A reloaded page forgets its mirrors, so nothing else would ever stop them.
+        pub fn clear(&self) {
+            lock(&self.0).clear();
         }
     }
 
     /// Embed the window once it appears, then watch for scrcpy exiting.
     /// Returns `Ok` when the session was replaced or stopped.
     fn watch(
-        slot: &Mutex<Option<Session>>,
+        sessions: &Mutex<Sessions>,
         parent: HWND,
         id: u64,
         process: u32,
@@ -185,8 +186,8 @@ mod platform {
         let mut embedded = false;
         loop {
             let bounds = {
-                let mut current = lock(slot);
-                let Some(session) = current.as_mut().filter(|session| session.id == id) else { return Ok(()) };
+                let mut current = lock(sessions);
+                let Some(session) = current.get_mut(&id) else { return Ok(()) };
                 if !matches!(session.child.as_mut().map(Child::try_wait), Some(Ok(None))) {
                     return Err("scrcpy exited; check that the device is connected".into());
                 }
@@ -195,7 +196,7 @@ mod platform {
             if !embedded {
                 if let Some(window) = find_window(process, title) {
                     attach(parent, window)?;
-                    let latest = match lock(slot).as_mut().filter(|session| session.id == id) {
+                    let latest = match lock(sessions).get_mut(&id) {
                         Some(session) => {
                             session.window = Some(window as isize);
                             session.bounds

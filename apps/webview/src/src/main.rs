@@ -125,6 +125,12 @@ fn main() {
     tauri::Builder::default()
         .manage(embed::Mirror::default())
         .manage(bridge::Bridge::default())
+        .on_page_load(|webview, payload| {
+            use tauri::Manager;
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                webview.state::<embed::Mirror>().clear();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             list_devices,
             capture_screen,
